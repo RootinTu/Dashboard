@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'dashboard_painters.dart';
+import 'mqtt_config.dart';
+import 'mqtt_telemetry_source.dart';
 import 'telemetry_controller.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -16,7 +18,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
-    controller = TelemetryController();
+    final mqttConfig = MqttConfig.fromEnvironment();
+    controller = mqttConfig.enabled
+        ? TelemetryController(
+            simulate: true,
+            source: createMqttTelemetrySource(mqttConfig),
+          )
+        : TelemetryController();
   }
 
   @override

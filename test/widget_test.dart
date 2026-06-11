@@ -9,7 +9,7 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const ApexDashApp());
+    await tester.pumpWidget(const ApexDashApp(showBootAnimation: false));
     await tester.pump();
 
     expect(find.byKey(const Key('tft-cluster')), findsOneWidget);

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'boot/boot_video_screen.dart';
 import 'dashboard/dashboard_screen.dart';
 
 Future<void> main() async {
@@ -14,7 +15,9 @@ Future<void> main() async {
 }
 
 class ApexDashApp extends StatelessWidget {
-  const ApexDashApp({super.key});
+  const ApexDashApp({super.key, this.showBootAnimation = true});
+
+  final bool showBootAnimation;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +33,9 @@ class ApexDashApp extends StatelessWidget {
         ),
         fontFamily: 'Orbitron',
       ),
-      home: const DashboardScreen(),
+      home: showBootAnimation
+          ? const BootVideoScreen()
+          : const DashboardScreen(),
     );
   }
 }
