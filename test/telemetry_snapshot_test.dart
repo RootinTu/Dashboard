@@ -1,6 +1,10 @@
+import 'dart:async';
+
 import 'package:apex_dash/dashboard/telemetry_controller.dart';
 import 'package:apex_dash/dashboard/telemetry_snapshot.dart';
 import 'package:apex_dash/dashboard/telemetry_source.dart';
+import 'package:apex_dash/device/device_telemetry_source.dart';
+import 'package:apex_dash/device/device_telemetry_update.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -63,7 +67,7 @@ void main() {
     expect(snapshot.toJson(), containsPair('speed', 128));
   });
 
-  test('publishes simulated dashboard telemetry', () async {
+  test('publishes the latest vehicle state after MQTT connects', () async {
     final source = _FakeTelemetrySource();
     final controller = TelemetryController(source: source);
     addTearDown(controller.dispose);
@@ -72,8 +76,90 @@ void main() {
 
     expect(source.connected, isTrue);
     expect(source.published, isNotEmpty);
-    expect(source.published.last.speed, isNotNull);
+    expect(source.published.last.fuelPercent, 70);
+    expect(source.published.last.coolantTempC, 42);
+    expect(source.published.last.speed, isNull);
+    expect(source.published.last.rpm, isNull);
+    expect(source.published.last.gear, isNull);
     expect(source.published.last.sequence, greaterThan(0));
+  });
+
+  test('long press accelerates, shifts at 12000 rpm, and then downshifts', () {
+    final controller = TelemetryController(simulate: false);
+    addTearDown(controller.dispose);
+
+    controller.setThrottlePressed(true);
+    controller.advanceSimulationForTest(30);
+
+    expect(controller.speed.value, greaterThan(32));
+    expect(controller.gear.value, '2');
+    expect(controller.rpm.value, lessThanOrEqualTo(12));
+
+    controller.setThrottlePressed(false);
+    controller.advanceSimulationForTest(25);
+
+    expect(controller.speed.value, lessThan(32));
+    expect(controller.gear.value, '1');
+  });
+
+  test('simulation is capped at 145 km/h in sixth gear', () {
+    final controller = TelemetryController(simulate: false);
+    addTearDown(controller.dispose);
+
+    controller.setThrottlePressed(true);
+    controller.advanceSimulationForTest(1000);
+
+    expect(controller.speed.value, 145);
+    expect(controller.gear.value, '6');
+    expect(controller.rpm.value, lessThanOrEqualTo(12));
+  });
+
+  test('publishes battery state only when a gauge segment changes', () async {
+    final mqtt = _FakeTelemetrySource();
+    final device = _FakeDeviceTelemetrySource();
+    final controller = TelemetryController(
+      simulate: false,
+      source: mqtt,
+      deviceSource: device,
+    );
+    addTearDown(controller.dispose);
+    await Future<void>.delayed(Duration.zero);
+    final initialCount = mqtt.published.length;
+
+    device.add(
+      const DeviceTelemetryUpdate(
+        batteryLevelPercent: 95,
+        batteryTemperatureC: 36,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    final firstCount = mqtt.published.length;
+
+    device.add(
+      const DeviceTelemetryUpdate(
+        batteryLevelPercent: 91,
+        batteryTemperatureC: 35,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(firstCount, greaterThan(initialCount));
+    expect(mqtt.published.length, firstCount);
+
+    device.add(
+      const DeviceTelemetryUpdate(
+        batteryLevelPercent: 89,
+        batteryTemperatureC: 41,
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    expect(mqtt.published.length, firstCount + 1);
+    expect(mqtt.published.last.fuelPercent, 89);
+    expect(mqtt.published.last.fuel, 0.9);
+    expect(mqtt.published.last.coolantTempC, 41);
+    expect(mqtt.published.last.engineTemp, 0.5);
+    expect(mqtt.published.last.gear, isNull);
   });
 }
 
@@ -93,4 +179,20 @@ class _FakeTelemetrySource implements TelemetrySource {
 
   @override
   Future<void> disconnect() async {}
+}
+
+class _FakeDeviceTelemetrySource implements DeviceTelemetrySource {
+  final StreamController<DeviceTelemetryUpdate> _updates =
+      StreamController<DeviceTelemetryUpdate>.broadcast();
+
+  @override
+  Stream<DeviceTelemetryUpdate> get updates => _updates.stream;
+
+  void add(DeviceTelemetryUpdate update) => _updates.add(update);
+
+  @override
+  Future<void> connect() async {}
+
+  @override
+  Future<void> disconnect() => _updates.close();
 }

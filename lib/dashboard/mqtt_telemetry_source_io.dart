@@ -57,8 +57,9 @@ class IoMqttTelemetrySource implements TelemetrySource {
       ..addUTF8String(snapshot.toJsonString());
     client!.publishMessage(
       config.telemetryTopic,
-      MqttQos.atMostOnce,
+      MqttQos.atLeastOnce,
       payload.payload!,
+      retain: true,
     );
   }
 

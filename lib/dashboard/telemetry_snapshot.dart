@@ -8,7 +8,10 @@ class TelemetrySnapshot {
     this.rpm,
     this.gear,
     this.fuel,
+    this.fuelPercent,
     this.engineTemp,
+    this.coolantTempC,
+    this.batteryVoltageV,
     this.frontTireBar,
     this.rearTireBar,
     this.mode,
@@ -18,6 +21,11 @@ class TelemetrySnapshot {
     this.odo,
     this.tripA,
     this.range,
+    this.latitude,
+    this.longitude,
+    this.locationAccuracyMeters,
+    this.locationUpdatedAt,
+    this.locationSource,
   });
 
   final int? sequence;
@@ -26,7 +34,10 @@ class TelemetrySnapshot {
   final double? rpm;
   final String? gear;
   final double? fuel;
+  final double? fuelPercent;
   final double? engineTemp;
+  final double? coolantTempC;
+  final double? batteryVoltageV;
   final double? frontTireBar;
   final double? rearTireBar;
   final String? mode;
@@ -36,6 +47,11 @@ class TelemetrySnapshot {
   final String? odo;
   final String? tripA;
   final String? range;
+  final double? latitude;
+  final double? longitude;
+  final double? locationAccuracyMeters;
+  final int? locationUpdatedAt;
+  final String? locationSource;
 
   factory TelemetrySnapshot.fromJsonString(String payload) {
     final value = jsonDecode(payload);
@@ -53,7 +69,10 @@ class TelemetrySnapshot {
       rpm: _rpm(json['rpm']),
       gear: _string(json['gear']),
       fuel: _ratio(json['fuel']),
+      fuelPercent: _double(json['fuelPercent']),
       engineTemp: _ratio(json['engineTemp']),
+      coolantTempC: _double(json['coolantTempC']),
+      batteryVoltageV: _double(json['batteryVoltageV']),
       frontTireBar: _double(json['frontTireBar']),
       rearTireBar: _double(json['rearTireBar']),
       mode: _string(json['mode']),
@@ -63,6 +82,11 @@ class TelemetrySnapshot {
       odo: _string(json['odo']),
       tripA: _string(json['tripA']),
       range: _string(json['range']),
+      latitude: _double(json['latitude']),
+      longitude: _double(json['longitude']),
+      locationAccuracyMeters: _double(json['locationAccuracyMeters']),
+      locationUpdatedAt: _int(json['locationUpdatedAt']),
+      locationSource: _string(json['locationSource']),
     );
   }
 
@@ -75,7 +99,10 @@ class TelemetrySnapshot {
       'rpm': rpm == null ? null : (rpm! * 1000).round(),
       'gear': gear,
       'fuel': fuel,
+      'fuelPercent': fuelPercent,
       'engineTemp': engineTemp,
+      'coolantTempC': coolantTempC,
+      'batteryVoltageV': batteryVoltageV,
       'frontTireBar': frontTireBar,
       'rearTireBar': rearTireBar,
       'mode': mode,
@@ -85,6 +112,11 @@ class TelemetrySnapshot {
       'odo': odo,
       'tripA': tripA,
       'range': range,
+      'latitude': latitude,
+      'longitude': longitude,
+      'locationAccuracyMeters': locationAccuracyMeters,
+      'locationUpdatedAt': locationUpdatedAt,
+      'locationSource': locationSource,
     }..removeWhere((key, value) => value == null);
   }
 

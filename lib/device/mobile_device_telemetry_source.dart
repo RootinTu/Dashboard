@@ -1,0 +1,241 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:battery_info_v2/battery_info_plugin.dart';
+import 'package:battery_info_v2/model/android_battery_info.dart';
+import 'package:flutter/foundation.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:http/http.dart' as http;
+
+import 'device_telemetry_source.dart';
+import 'device_telemetry_update.dart';
+
+class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
+  final StreamController<DeviceTelemetryUpdate> _updates =
+      StreamController<DeviceTelemetryUpdate>.broadcast();
+
+  StreamSubscription<AndroidBatteryInfo?>? _batterySubscription;
+  Timer? _locationTimer;
+  double? _lastLatitude;
+  double? _lastLongitude;
+  bool _closed = false;
+
+  static const String _tencentMapKey = String.fromEnvironment(
+    'TENCENT_MAP_KEY',
+    defaultValue: 'BV5BZ-KEQLL-CDDPP-MSB52-QCRA7-R6BX4',
+  );
+
+  @override
+  Stream<DeviceTelemetryUpdate> get updates => _updates.stream;
+
+  @override
+  Future<void> connect() async {
+    await Future.wait<void>([
+      _connectBattery(),
+      _connectLocation(),
+    ]);
+  }
+
+  Future<void> _connectBattery() async {
+    try {
+      _emitBattery(await BatteryInfoPlugin().androidBatteryInfo);
+      _batterySubscription = BatteryInfoPlugin()
+          .androidBatteryInfoStream
+          .listen(_emitBattery);
+    } on Object {
+      // Battery telemetry is optional on unsupported platforms.
+    }
+  }
+
+  void _emitBattery(AndroidBatteryInfo? info) {
+    if (info == null || _closed) return;
+
+    final rawVoltage = info.voltage;
+    final rawTemperature = info.temperature;
+    _updates.add(
+      DeviceTelemetryUpdate(
+        batteryLevelPercent: info.batteryLevel?.toDouble(),
+        batteryTemperatureC: rawTemperature == null
+            ? null
+            : rawTemperature > 100
+                ? rawTemperature / 10
+                : rawTemperature.toDouble(),
+        batteryVoltageV: rawVoltage == null || rawVoltage <= 0
+            ? null
+            : rawVoltage > 100
+                ? rawVoltage / 1000
+                : rawVoltage.toDouble(),
+      ),
+    );
+  }
+
+  Future<void> _connectLocation() async {
+    await _locate();
+    _locationTimer = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => unawaited(_locate()),
+    );
+  }
+
+  Future<void> _locate() async {
+    try {
+      if (kIsWeb || !await Geolocator.isLocationServiceEnabled()) {
+        await _locateByIp();
+        return;
+      }
+
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        await _locateByIp();
+        return;
+      }
+
+      final lastKnown = await Geolocator.getLastKnownPosition();
+      if (lastKnown != null) {
+        await _convertAndEmit(
+          lastKnown.latitude,
+          lastKnown.longitude,
+          accuracyMeters: lastKnown.accuracy,
+          source: 'gps_cache',
+        );
+      }
+
+      final position = await Geolocator.getCurrentPosition(
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 15),
+      );
+      await _convertAndEmit(
+        position.latitude,
+        position.longitude,
+        accuracyMeters: position.accuracy,
+        source: 'gps',
+      );
+    } on Object {
+      try {
+        final position = await Geolocator.getCurrentPosition(
+          desiredAccuracy: LocationAccuracy.medium,
+          timeLimit: const Duration(seconds: 5),
+        );
+        await _convertAndEmit(
+          position.latitude,
+          position.longitude,
+          accuracyMeters: position.accuracy,
+          source: 'network',
+        );
+      } on Object {
+        await _locateByIp();
+      }
+    }
+  }
+
+  Future<void> _convertAndEmit(
+    double latitude,
+    double longitude, {
+    required double accuracyMeters,
+    required String source,
+  }) async {
+    var finalLatitude = latitude;
+    var finalLongitude = longitude;
+
+    try {
+      final uri = Uri.parse(
+        'https://apis.map.qq.com/ws/coord/v1/translate'
+        '?locations=$latitude,$longitude&type=1&key=$_tencentMapKey',
+      );
+      final response = await http.get(uri).timeout(const Duration(seconds: 8));
+      if (response.statusCode == 200) {
+        final body = jsonDecode(response.body);
+        if (body is Map<String, dynamic> && body['status'] == 0) {
+          final locations = body['locations'];
+          if (locations is List && locations.isNotEmpty) {
+            final location = locations.first;
+            if (location is Map<String, dynamic>) {
+              finalLatitude = (location['lat'] as num).toDouble();
+              finalLongitude = (location['lng'] as num).toDouble();
+            }
+          }
+        }
+      }
+    } on Object {
+      // Raw WGS84 is still better than dropping a valid hardware location.
+    }
+
+    _emitLocation(
+      finalLatitude,
+      finalLongitude,
+      accuracyMeters: accuracyMeters,
+      source: source,
+    );
+  }
+
+  Future<void> _locateByIp() async {
+    try {
+      final uri = Uri.parse(
+        'https://apis.map.qq.com/ws/location/v1/ip?key=$_tencentMapKey',
+      );
+      final response = await http.get(uri).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) return;
+
+      final body = jsonDecode(response.body);
+      if (body is! Map<String, dynamic> || body['status'] != 0) return;
+      final result = body['result'];
+      if (result is! Map<String, dynamic>) return;
+      final location = result['location'];
+      if (location is! Map<String, dynamic>) return;
+
+      _emitLocation(
+        (location['lat'] as num).toDouble(),
+        (location['lng'] as num).toDouble(),
+        accuracyMeters: 5000,
+        source: 'ip',
+      );
+    } on Object {
+      // Keep the last valid location when all strategies fail.
+    }
+  }
+
+  void _emitLocation(
+    double latitude,
+    double longitude, {
+    required double accuracyMeters,
+    required String source,
+  }) {
+    if (_closed) return;
+
+    final lastLatitude = _lastLatitude;
+    final lastLongitude = _lastLongitude;
+    if (lastLatitude != null && lastLongitude != null) {
+      final distance = Geolocator.distanceBetween(
+        lastLatitude,
+        lastLongitude,
+        latitude,
+        longitude,
+      );
+      if (distance < 5) return;
+    }
+
+    _lastLatitude = latitude;
+    _lastLongitude = longitude;
+    _updates.add(
+      DeviceTelemetryUpdate(
+        latitude: latitude,
+        longitude: longitude,
+        locationAccuracyMeters: accuracyMeters,
+        locationUpdatedAt: DateTime.now().millisecondsSinceEpoch,
+        locationSource: source,
+      ),
+    );
+  }
+
+  @override
+  Future<void> disconnect() async {
+    _closed = true;
+    _locationTimer?.cancel();
+    await _batterySubscription?.cancel();
+    await _updates.close();
+  }
+}

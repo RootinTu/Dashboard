@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../device/mobile_device_telemetry_source.dart';
 import 'dashboard_painters.dart';
 import 'mqtt_config.dart';
 import 'mqtt_telemetry_source.dart';
@@ -23,8 +24,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ? TelemetryController(
             simulate: true,
             source: createMqttTelemetrySource(mqttConfig),
+            deviceSource: MobileDeviceTelemetrySource(),
           )
-        : TelemetryController();
+        : TelemetryController(deviceSource: MobileDeviceTelemetrySource());
   }
 
   @override
@@ -90,6 +92,7 @@ class _TftCluster extends StatelessWidget {
               _topBar(),
               _tachometer(),
               _speed(),
+              _gearThrottleHitTarget(),
               _gear(),
               _dataRail(),
               _statusRail(),
@@ -154,17 +157,23 @@ class _TftCluster extends StatelessWidget {
     return Positioned(
       left: 75,
       top: 135,
+      width: 280,
       height: 102,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Transform.scale(
-            scaleX: 1.08,
-            alignment: Alignment.bottomLeft,
-            child: Text(
-              '${controller.speed.value}',
-              key: const Key('speed-value'),
-              style: speedText(98),
+          SizedBox(
+            width: 200,
+            child: Transform.scale(
+              scaleX: 1.08,
+              alignment: Alignment.bottomLeft,
+              child: Text(
+                '${controller.speed.value}',
+                key: const Key('speed-value'),
+                style: speedText(98),
+                maxLines: 1,
+                overflow: TextOverflow.visible,
+              ),
             ),
           ),
           const SizedBox(width: 30),
@@ -187,25 +196,47 @@ class _TftCluster extends StatelessWidget {
 
   Widget _gear() {
     return Positioned(
-      right: 72,
-      top: 134,
-      height: 102,
+      right: 48,
+      top: 125,
+      width: 120,
+      height: 120,
       child: Column(
-        mainAxisAlignment: MainAxisAlignment.end, // 整体靠容器底部
-        crossAxisAlignment: CrossAxisAlignment.start, // 文字左对齐
+        mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'GEAR',
             style: englishText(10, color: Colors.white70, spacing: 1.0),
           ),
-          // 微调间距，让 GEAR 紧贴 N
           const SizedBox(height: 2),
-          Text(
-            controller.gear.value,
-            key: const Key('gear-value'),
-            style: gearText(68),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onLongPressStart: (_) => controller.requestUpshift(),
+            onLongPressEnd: (_) => controller.cancelUpshift(),
+            onLongPressCancel: () => controller.cancelUpshift(),
+            child: Text(
+              controller.gear.value,
+              key: const Key('gear-value'),
+              style: gearText(68),
+            ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _gearThrottleHitTarget() {
+    return Positioned(
+      right: 58,
+      top: 125,
+      width: 120,
+      height: 120,
+      child: Listener(
+        onPointerDown: (_) => controller.setThrottlePressed(true),
+        onPointerUp: (_) => controller.setThrottlePressed(false),
+        onPointerCancel: (_) => controller.setThrottlePressed(false),
+        behavior: HitTestBehavior.opaque,
+        child: const SizedBox.expand(),
       ),
     );
   }
