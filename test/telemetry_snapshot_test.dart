@@ -60,10 +60,7 @@ void main() {
       gear: 'N',
     );
 
-    expect(
-      snapshot.toJson(),
-      containsPair('rpm', 10800),
-    );
+    expect(snapshot.toJson(), containsPair('rpm', 10800));
     expect(snapshot.toJson(), containsPair('speed', 128));
   });
 
@@ -114,53 +111,60 @@ void main() {
     expect(controller.rpm.value, lessThanOrEqualTo(12));
   });
 
-  test('publishes battery state only when a gauge segment changes', () async {
-    final mqtt = _FakeTelemetrySource();
-    final device = _FakeDeviceTelemetrySource();
-    final controller = TelemetryController(
-      simulate: false,
-      source: mqtt,
-      deviceSource: device,
-    );
-    addTearDown(controller.dispose);
-    await Future<void>.delayed(Duration.zero);
-    final initialCount = mqtt.published.length;
+  test(
+    'keeps exact phone battery readings while updating gauge segments',
+    () async {
+      final mqtt = _FakeTelemetrySource();
+      final device = _FakeDeviceTelemetrySource();
+      final controller = TelemetryController(
+        simulate: false,
+        source: mqtt,
+        deviceSource: device,
+      );
+      addTearDown(controller.dispose);
+      await Future<void>.delayed(Duration.zero);
+      final initialCount = mqtt.published.length;
 
-    device.add(
-      const DeviceTelemetryUpdate(
-        batteryLevelPercent: 95,
-        batteryTemperatureC: 36,
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
-    final firstCount = mqtt.published.length;
+      device.add(
+        const DeviceTelemetryUpdate(
+          batteryLevelPercent: 95,
+          batteryTemperatureC: 36,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      final firstCount = mqtt.published.length;
 
-    device.add(
-      const DeviceTelemetryUpdate(
-        batteryLevelPercent: 91,
-        batteryTemperatureC: 35,
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
+      device.add(
+        const DeviceTelemetryUpdate(
+          batteryLevelPercent: 91,
+          batteryTemperatureC: 35,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
 
-    expect(firstCount, greaterThan(initialCount));
-    expect(mqtt.published.length, firstCount);
+      expect(firstCount, greaterThan(initialCount));
+      expect(mqtt.published.length, firstCount + 1);
+      expect(controller.fuelPercent, 91);
+      expect(controller.coolantTempC, 35);
+      expect(controller.fuel, 1);
+      expect(controller.engineTemp, 0.4);
 
-    device.add(
-      const DeviceTelemetryUpdate(
-        batteryLevelPercent: 89,
-        batteryTemperatureC: 41,
-      ),
-    );
-    await Future<void>.delayed(Duration.zero);
+      device.add(
+        const DeviceTelemetryUpdate(
+          batteryLevelPercent: 89,
+          batteryTemperatureC: 41,
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
 
-    expect(mqtt.published.length, firstCount + 1);
-    expect(mqtt.published.last.fuelPercent, 89);
-    expect(mqtt.published.last.fuel, 0.9);
-    expect(mqtt.published.last.coolantTempC, 41);
-    expect(mqtt.published.last.engineTemp, 0.5);
-    expect(mqtt.published.last.gear, isNull);
-  });
+      expect(mqtt.published.length, firstCount + 2);
+      expect(mqtt.published.last.fuelPercent, 89);
+      expect(mqtt.published.last.fuel, 0.9);
+      expect(mqtt.published.last.coolantTempC, 41);
+      expect(mqtt.published.last.engineTemp, 0.5);
+      expect(mqtt.published.last.gear, isNull);
+    },
+  );
 }
 
 class _FakeTelemetrySource implements TelemetrySource {

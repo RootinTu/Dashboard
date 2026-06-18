@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:battery_info_v2/battery_info_plugin.dart';
 import 'package:battery_info_v2/model/android_battery_info.dart';
+import 'package:battery_info_v2/model/iso_battery_info.dart';
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
@@ -15,6 +16,8 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
       StreamController<DeviceTelemetryUpdate>.broadcast();
 
   StreamSubscription<AndroidBatteryInfo?>? _batterySubscription;
+  StreamSubscription<IosBatteryInfo?>? _iosBatterySubscription;
+  Timer? _batteryTimer;
   Timer? _locationTimer;
   double? _lastLatitude;
   double? _lastLongitude;
@@ -30,42 +33,87 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
 
   @override
   Future<void> connect() async {
-    await Future.wait<void>([
-      _connectBattery(),
-      _connectLocation(),
-    ]);
+    await Future.wait<void>([_connectBattery(), _connectLocation()]);
   }
 
   Future<void> _connectBattery() async {
+    if (kIsWeb) return;
+
     try {
-      _emitBattery(await BatteryInfoPlugin().androidBatteryInfo);
-      _batterySubscription = BatteryInfoPlugin()
-          .androidBatteryInfoStream
-          .listen(_emitBattery);
+      final plugin = BatteryInfoPlugin();
+      if (defaultTargetPlatform == TargetPlatform.android) {
+        await _refreshAndroidBattery(plugin);
+        _batterySubscription = plugin.androidBatteryInfoStream.listen(
+          _emitAndroidBattery,
+          onError: (_) {},
+        );
+        _batteryTimer = Timer.periodic(
+          const Duration(seconds: 15),
+          (_) => unawaited(_refreshAndroidBattery(plugin)),
+        );
+      } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+        await _refreshIosBattery(plugin);
+        _iosBatterySubscription = plugin.iosBatteryInfoStream.listen(
+          _emitIosBattery,
+          onError: (_) {},
+        );
+        _batteryTimer = Timer.periodic(
+          const Duration(seconds: 15),
+          (_) => unawaited(_refreshIosBattery(plugin)),
+        );
+      }
     } on Object {
       // Battery telemetry is optional on unsupported platforms.
     }
   }
 
-  void _emitBattery(AndroidBatteryInfo? info) {
+  Future<void> _refreshAndroidBattery(BatteryInfoPlugin plugin) async {
+    try {
+      _emitAndroidBattery(await plugin.androidBatteryInfo);
+    } on Object {
+      // Keep the last valid reading when a refresh fails.
+    }
+  }
+
+  Future<void> _refreshIosBattery(BatteryInfoPlugin plugin) async {
+    try {
+      _emitIosBattery(await plugin.iosBatteryInfo);
+    } on Object {
+      // Keep the last valid reading when a refresh fails.
+    }
+  }
+
+  void _emitAndroidBattery(AndroidBatteryInfo? info) {
     if (info == null || _closed) return;
 
+    final rawLevel = info.batteryLevel;
     final rawVoltage = info.voltage;
     final rawTemperature = info.temperature;
     _updates.add(
       DeviceTelemetryUpdate(
-        batteryLevelPercent: info.batteryLevel?.toDouble(),
-        batteryTemperatureC: rawTemperature == null
+        batteryLevelPercent: rawLevel == null || rawLevel < 0
+            ? null
+            : rawLevel.toDouble(),
+        batteryTemperatureC: rawTemperature == null || rawTemperature <= 0
             ? null
             : rawTemperature > 100
-                ? rawTemperature / 10
-                : rawTemperature.toDouble(),
+            ? rawTemperature / 10
+            : rawTemperature.toDouble(),
         batteryVoltageV: rawVoltage == null || rawVoltage <= 0
             ? null
             : rawVoltage > 100
-                ? rawVoltage / 1000
-                : rawVoltage.toDouble(),
+            ? rawVoltage / 1000
+            : rawVoltage.toDouble(),
       ),
+    );
+  }
+
+  void _emitIosBattery(IosBatteryInfo? info) {
+    if (info == null || _closed) return;
+    final rawLevel = info.batteryLevel;
+    if (rawLevel == null || rawLevel < 0) return;
+    _updates.add(
+      DeviceTelemetryUpdate(batteryLevelPercent: rawLevel.toDouble()),
     );
   }
 
@@ -234,8 +282,10 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
   @override
   Future<void> disconnect() async {
     _closed = true;
+    _batteryTimer?.cancel();
     _locationTimer?.cancel();
     await _batterySubscription?.cancel();
+    await _iosBatterySubscription?.cancel();
     await _updates.close();
   }
 }

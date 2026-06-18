@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../device/mobile_device_telemetry_source.dart';
 import 'dashboard_painters.dart';
+import 'engine_sound_controller.dart';
 import 'mqtt_config.dart';
 import 'mqtt_telemetry_source.dart';
 import 'telemetry_controller.dart';
@@ -15,6 +18,7 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late final TelemetryController controller;
+  late final EngineSoundController engineSound;
 
   @override
   void initState() {
@@ -27,10 +31,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
             deviceSource: MobileDeviceTelemetrySource(),
           )
         : TelemetryController(deviceSource: MobileDeviceTelemetrySource());
+    engineSound = EngineSoundController();
+    controller.addListener(_syncEngineSound);
+  }
+
+  void _syncEngineSound() {
+    engineSound.update(throttlePressed: controller.throttlePressed);
   }
 
   @override
   void dispose() {
+    controller.removeListener(_syncEngineSound);
+    unawaited(engineSound.dispose());
     controller.dispose();
     super.dispose();
   }
@@ -90,9 +102,9 @@ class _TftCluster extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               _topBar(),
+              _soundLabel(),
               _tachometer(),
               _speed(),
-              _gearThrottleHitTarget(),
               _gear(),
               _dataRail(),
               _statusRail(),
@@ -119,6 +131,32 @@ class _TftCluster extends StatelessWidget {
             spacing: 0.8,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _soundLabel() {
+    return Positioned(
+      left: 284,
+      top: 24,
+      width: 200,
+      height: 22,
+      child: Center(
+        key: const Key('engine-sound-profile'),
+        child: Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: 'SOUND  ',
+                style: englishText(7, color: Colors.white54, spacing: 0.8),
+              ),
+              TextSpan(
+                text: '675SR',
+                style: englishText(10, color: apexCyan, spacing: 0.8),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -154,29 +192,51 @@ class _TftCluster extends StatelessWidget {
   }
 
   Widget _speed() {
+    final speed = controller.speed.value.clamp(
+      0,
+      TelemetryController.maxSpeedKph,
+    );
+    final digits = speed.toString().padLeft(3, '0');
+    final placeholderCount = 3 - speed.toString().length;
+    final atTopSpeed = speed >= TelemetryController.maxSpeedKph;
+
     return Positioned(
-      left: 75,
+      left: 48,
       top: 135,
-      width: 280,
+      width: 330,
       height: 102,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           SizedBox(
-            width: 200,
-            child: Transform.scale(
-              scaleX: 1.08,
+            width: 260,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
               alignment: Alignment.bottomLeft,
-              child: Text(
-                '${controller.speed.value}',
+              child: Text.rich(
+                TextSpan(
+                  children: List<InlineSpan>.generate(3, (index) {
+                    final placeholder = index < placeholderCount;
+                    return TextSpan(
+                      text: digits[index],
+                      style: speedText(
+                        98,
+                        color: atTopSpeed
+                            ? apexRed
+                            : placeholder
+                            ? const Color(0xFF3B4447)
+                            : Colors.white,
+                        glow: !placeholder,
+                      ),
+                    );
+                  }),
+                ),
                 key: const Key('speed-value'),
-                style: speedText(98),
                 maxLines: 1,
-                overflow: TextOverflow.visible,
               ),
             ),
           ),
-          const SizedBox(width: 30),
+          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
@@ -209,34 +269,32 @@ class _TftCluster extends StatelessWidget {
             style: englishText(10, color: Colors.white70, spacing: 1.0),
           ),
           const SizedBox(height: 2),
-          GestureDetector(
+          Listener(
+            key: const Key('throttle-hit-target'),
             behavior: HitTestBehavior.opaque,
-            onLongPressStart: (_) => controller.requestUpshift(),
-            onLongPressEnd: (_) => controller.cancelUpshift(),
-            onLongPressCancel: () => controller.cancelUpshift(),
-            child: Text(
-              controller.gear.value,
-              key: const Key('gear-value'),
-              style: gearText(68),
+            onPointerDown: (_) => controller.setThrottlePressed(true),
+            onPointerUp: (_) => controller.setThrottlePressed(false),
+            onPointerCancel: (_) => controller.setThrottlePressed(false),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onLongPressStart: (_) => controller.requestUpshift(),
+              onLongPressEnd: (_) => controller.cancelUpshift(),
+              onLongPressCancel: () => controller.cancelUpshift(),
+              child: SizedBox(
+                width: 120,
+                height: 76,
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Text(
+                    controller.gear.value,
+                    key: const Key('gear-value'),
+                    style: gearText(68),
+                  ),
+                ),
+              ),
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _gearThrottleHitTarget() {
-    return Positioned(
-      right: 58,
-      top: 125,
-      width: 120,
-      height: 120,
-      child: Listener(
-        onPointerDown: (_) => controller.setThrottlePressed(true),
-        onPointerUp: (_) => controller.setThrottlePressed(false),
-        onPointerCancel: (_) => controller.setThrottlePressed(false),
-        behavior: HitTestBehavior.opaque,
-        child: const SizedBox.expand(),
       ),
     );
   }
@@ -272,6 +330,7 @@ class _TftCluster extends StatelessWidget {
                     low: 'E',
                     high: 'F',
                     value: controller.fuel,
+                    valueText: '${controller.fuelPercent.round()}%',
                   ),
                   const SizedBox(height: 9),
                   _gauge(
@@ -279,6 +338,7 @@ class _TftCluster extends StatelessWidget {
                     low: 'C',
                     high: 'H',
                     value: controller.engineTemp,
+                    valueText: '${controller.coolantTempC.round()}°C',
                     redAtEnd: true,
                   ),
                 ],
@@ -306,6 +366,7 @@ class _TftCluster extends StatelessWidget {
     required String low,
     required String high,
     required double value,
+    required String valueText,
     bool redAtEnd = false,
   }) {
     return Row(
@@ -324,6 +385,15 @@ class _TftCluster extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Text(high, style: englishText(11, color: Colors.white70)),
+        const SizedBox(width: 9),
+        SizedBox(
+          width: 40,
+          child: Text(
+            valueText,
+            textAlign: TextAlign.right,
+            style: numericText(8, color: Colors.white70),
+          ),
+        ),
       ],
     );
   }
@@ -451,17 +521,25 @@ TextStyle numericText(
   );
 }
 
-TextStyle speedText(double size) {
+TextStyle speedText(
+  double size, {
+  Color color = Colors.white,
+  bool glow = true,
+}) {
   return TextStyle(
     fontFamily: 'Michroma',
     fontSize: size,
-    color: Colors.white,
+    color: color,
     height: 0.9,
     letterSpacing: -5,
     fontStyle: FontStyle.italic,
-    shadows: const [
-      Shadow(color: Color(0x6600D9FF), blurRadius: 8),
-      Shadow(color: Color(0xAA000000), blurRadius: 2, offset: Offset(0, 2)),
+    shadows: [
+      if (glow) Shadow(color: color.withValues(alpha: 0.4), blurRadius: 8),
+      const Shadow(
+        color: Color(0xAA000000),
+        blurRadius: 2,
+        offset: Offset(0, 2),
+      ),
     ],
   );
 }

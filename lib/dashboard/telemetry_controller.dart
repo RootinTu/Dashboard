@@ -9,20 +9,19 @@ import 'telemetry_snapshot.dart';
 import 'telemetry_source.dart';
 
 class TelemetryController extends ChangeNotifier {
-  TelemetryController({
-    this.simulate = true,
-    this.source,
-    this.deviceSource,
-  }) {
+  TelemetryController({this.simulate = true, this.source, this.deviceSource}) {
     if (source != null) {
       unawaited(
-        source!.connect().then((_) {
-          connectionError = null;
-          _publishState();
-        }).catchError((Object error, StackTrace stackTrace) {
-          connectionError = error.toString();
-          notifyListeners();
-        }),
+        source!
+            .connect()
+            .then((_) {
+              connectionError = null;
+              _publishState();
+            })
+            .catchError((Object error, StackTrace stackTrace) {
+              connectionError = error.toString();
+              notifyListeners();
+            }),
       );
     }
     if (deviceSource != null) {
@@ -110,6 +109,8 @@ class TelemetryController extends ChangeNotifier {
   int? _temperatureSegment;
   int _sequence = 0;
 
+  bool get throttlePressed => _throttlePressed;
+
   void _simulateFrame() {
     // 1. 更新速度
     if (_throttlePressed) {
@@ -173,7 +174,9 @@ class TelemetryController extends ChangeNotifier {
   }
 
   void setThrottlePressed(bool pressed) {
+    if (_throttlePressed == pressed) return;
     _throttlePressed = pressed;
+    notifyListeners();
   }
 
   void requestUpshift() {
@@ -197,9 +200,12 @@ class TelemetryController extends ChangeNotifier {
     if (update.batteryLevelPercent case final percent?) {
       final clamped = percent.clamp(0.0, 100.0);
       final segment = _segmentFor(clamped, 100.0);
+      if (fuelPercent != clamped) {
+        fuelPercent = clamped;
+        changed = true;
+      }
       if (segment != _fuelSegment) {
         _fuelSegment = segment;
-        fuelPercent = clamped;
         fuel = segment / 10;
         changed = true;
       }
@@ -208,9 +214,12 @@ class TelemetryController extends ChangeNotifier {
     if (update.batteryTemperatureC case final temperature?) {
       final clamped = temperature.clamp(0.0, 120.0);
       final segment = _segmentFor(clamped, 100.0);
+      if (coolantTempC != clamped) {
+        coolantTempC = clamped;
+        changed = true;
+      }
       if (segment != _temperatureSegment) {
         _temperatureSegment = segment;
-        coolantTempC = clamped;
         engineTemp = segment / 10;
         changed = true;
       }
