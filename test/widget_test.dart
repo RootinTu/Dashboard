@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('renders the reference TFT telemetry', (tester) async {
+  testWidgets('renders the CFMOTO-style TFT telemetry', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -15,13 +15,15 @@ void main() {
     expect(find.byKey(const Key('tft-cluster')), findsOneWidget);
     expect(find.byKey(const Key('speed-value')), findsOneWidget);
     expect(find.byKey(const Key('gear-value')), findsOneWidget);
-    expect(find.text('TRIP A'), findsOneWidget);
-    expect(find.text('RANGE'), findsOneWidget);
-    expect(find.text('SPORT'), findsOneWidget);
-    expect(find.byKey(const Key('engine-sound-profile')), findsOneWidget);
-    expect(find.textContaining('675SR'), findsOneWidget);
+    expect(find.text('ABS'), findsOneWidget);
+    expect(find.text('TC'), findsOneWidget);
+    expect(find.text('ON'), findsOneWidget);
+    expect(find.text('\u603B\u91CC\u7A0B'), findsOneWidget);
+    expect(find.text('\u91CC\u7A0B 1'), findsOneWidget);
+    expect(find.text('\u7EED\u822A\u91CC\u7A0B'), findsOneWidget);
+    expect(find.text('\u84C4\u7535\u6C60\u7535\u538B'), findsOneWidget);
     expect(find.text('70%'), findsOneWidget);
-    expect(find.text('42°C'), findsOneWidget);
+    expect(find.text('42\u00B0C'), findsOneWidget);
   });
 
   testWidgets('fills the RK3566 five inch display', (tester) async {
@@ -47,22 +49,19 @@ void main() {
     await tester.pump();
 
     final gesture = await tester.startGesture(
-      tester.getCenter(find.byKey(const Key('gear-value'))),
+      tester.getCenter(find.byKey(const Key('throttle-hit-target'))),
     );
     await tester.pump(const Duration(seconds: 30));
 
     final speed = tester.widget<Text>(find.byKey(const Key('speed-value')));
-    final speedSpan = speed.textSpan! as TextSpan;
-    expect(speedSpan.toPlainText(), '145');
-    for (final digit in speedSpan.children!) {
-      expect((digit as TextSpan).style!.color, const Color(0xFFFF2336));
-    }
+    expect(speed.data, '145');
+    expect(speed.style!.color, const Color(0xFFFF5E45));
 
     await gesture.up();
     await tester.pump();
   });
 
-  testWidgets('speed value stays next to its unit', (tester) async {
+  testWidgets('speed value and unit stay in the right readout', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -74,13 +73,13 @@ void main() {
     final speedRect = tester.getRect(find.byKey(const Key('speed-value')));
     final unitRect = tester.getRect(find.text('km/h'));
     final clusterRect = tester.getRect(find.byKey(const Key('tft-cluster')));
-    final gap = unitRect.left - speedRect.right;
 
-    expect(gap, inInclusiveRange(0, 12));
-    expect(speedRect.left - clusterRect.left, lessThan(100));
+    expect(speedRect.right, greaterThan(clusterRect.right - 270));
+    expect(unitRect.right, greaterThan(clusterRect.right - 130));
+    expect(unitRect.top, greaterThan(speedRect.top));
   });
 
-  testWidgets('speed uses dim leading zero placeholders', (tester) async {
+  testWidgets('initial speed is a single reference-style zero', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -90,12 +89,8 @@ void main() {
     await tester.pump();
 
     final speed = tester.widget<Text>(find.byKey(const Key('speed-value')));
-    final speedSpan = speed.textSpan! as TextSpan;
-    final digits = speedSpan.children!.cast<TextSpan>().toList();
 
-    expect(speedSpan.toPlainText(), '000');
-    expect(digits[0].style!.color, const Color(0xFF3B4447));
-    expect(digits[1].style!.color, const Color(0xFF3B4447));
-    expect(digits[2].style!.color, Colors.white);
+    expect(speed.data, '0');
+    expect(speed.style!.color, const Color(0xFFE9FFFF));
   });
 }
