@@ -8,6 +8,10 @@ class DeviceTelemetryUpdate {
     this.locationAccuracyMeters,
     this.locationUpdatedAt,
     this.locationSource,
+    this.locationProvider,
+    this.locationBearingDegrees,
+    this.locationCity,
+    this.locationAddress,
   });
 
   final double? batteryLevelPercent;
@@ -18,4 +22,8 @@ class DeviceTelemetryUpdate {
   final double? locationAccuracyMeters;
   final int? locationUpdatedAt;
   final String? locationSource;
+  final String? locationProvider;
+  final double? locationBearingDegrees;
+  final String? locationCity;
+  final String? locationAddress;
 }

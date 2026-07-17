@@ -42,3 +42,7 @@ android {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    implementation("com.tencent.map.geolocation:TencentLocationSdk-openplatform:7.6.1.4")
+}

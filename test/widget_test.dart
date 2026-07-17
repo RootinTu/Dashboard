@@ -24,6 +24,19 @@ void main() {
     expect(find.text('42°C'), findsOneWidget);
   });
 
+  testWidgets('fills the RK3566 five inch display', (tester) async {
+    tester.view.physicalSize = const Size(800, 480);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const ApexDashApp(showBootAnimation: false));
+    await tester.pump();
+
+    final clusterRect = tester.getRect(find.byKey(const Key('tft-cluster')));
+    expect(clusterRect, Offset.zero & const Size(800, 480));
+  });
+
   testWidgets('holding the gear value accelerates', (tester) async {
     tester.view.physicalSize = const Size(1280, 720);
     tester.view.devicePixelRatio = 1;

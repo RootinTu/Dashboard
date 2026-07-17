@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 
 import 'device_telemetry_source.dart';
 import 'device_telemetry_update.dart';
+import 'tencent_location_channel.dart';
 
 class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
   final StreamController<DeviceTelemetryUpdate> _updates =
@@ -17,8 +18,10 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
 
   StreamSubscription<AndroidBatteryInfo?>? _batterySubscription;
   StreamSubscription<IosBatteryInfo?>? _iosBatterySubscription;
+  StreamSubscription<DeviceTelemetryUpdate>? _tencentLocationSubscription;
   Timer? _batteryTimer;
   Timer? _locationTimer;
+  final TencentLocationChannel _tencentLocation = TencentLocationChannel();
   double? _lastLatitude;
   double? _lastLongitude;
   bool _closed = false;
@@ -118,11 +121,37 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
   }
 
   Future<void> _connectLocation() async {
+    if (await _connectTencentLocation()) return;
+
     await _locate();
     _locationTimer = Timer.periodic(
       const Duration(seconds: 60),
       (_) => unawaited(_locate()),
     );
+  }
+
+  Future<bool> _connectTencentLocation() async {
+    final started = await _tencentLocation.start();
+    if (!started) return false;
+
+    _tencentLocationSubscription = _tencentLocation.updates.listen(
+      (update) {
+        if (_closed) return;
+        _emitLocation(
+          update.latitude!,
+          update.longitude!,
+          accuracyMeters: update.locationAccuracyMeters ?? 0,
+          source: update.locationSource ?? 'tencent_location_sdk',
+          provider: update.locationProvider,
+          bearingDegrees: update.locationBearingDegrees,
+          city: update.locationCity,
+          address: update.locationAddress,
+          updatedAt: update.locationUpdatedAt,
+        );
+      },
+      onError: (_) {},
+    );
+    return true;
   }
 
   Future<void> _locate() async {
@@ -251,6 +280,11 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
     double longitude, {
     required double accuracyMeters,
     required String source,
+    String? provider,
+    double? bearingDegrees,
+    String? city,
+    String? address,
+    int? updatedAt,
   }) {
     if (_closed) return;
 
@@ -273,8 +307,12 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
         latitude: latitude,
         longitude: longitude,
         locationAccuracyMeters: accuracyMeters,
-        locationUpdatedAt: DateTime.now().millisecondsSinceEpoch,
+        locationUpdatedAt: updatedAt ?? DateTime.now().millisecondsSinceEpoch,
         locationSource: source,
+        locationProvider: provider,
+        locationBearingDegrees: bearingDegrees,
+        locationCity: city,
+        locationAddress: address,
       ),
     );
   }
@@ -286,6 +324,8 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
     _locationTimer?.cancel();
     await _batterySubscription?.cancel();
     await _iosBatterySubscription?.cancel();
+    await _tencentLocationSubscription?.cancel();
+    await _tencentLocation.dispose();
     await _updates.close();
   }
 }

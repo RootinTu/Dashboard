@@ -51,9 +51,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF050607),
-      body: Center(
+      body: SizedBox.expand(
         child: FittedBox(
-          fit: BoxFit.contain,
+          fit: BoxFit.fill,
           child: AnimatedBuilder(
             animation: controller,
             builder: (context, _) => _TftCluster(controller: controller),
@@ -68,34 +68,24 @@ class _TftCluster extends StatelessWidget {
   const _TftCluster({required this.controller});
 
   final TelemetryController controller;
+  static const double _width = 800;
+  static const double _height = 480;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       key: const Key('tft-cluster'),
-      width: 768,
-      height: 370,
-      padding: const EdgeInsets.all(4),
+      width: _width,
+      height: _height,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(29),
-        border: Border.all(color: const Color(0xFF697276), width: 2),
         gradient: const LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [Color(0xFF343B3E), Color(0xFF111617), Color(0xFF050707)],
           stops: [0, 0.07, 1],
         ),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0xE6000000),
-            blurRadius: 26,
-            spreadRadius: 7,
-            offset: Offset(0, 12),
-          ),
-        ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(24),
+      child: ClipRect(
         child: CustomPaint(
           painter: ClusterSurfacePainter(),
           child: Stack(
@@ -117,9 +107,9 @@ class _TftCluster extends StatelessWidget {
 
   Widget _topBar() {
     return Positioned(
-      left: 50,
-      right: 50,
-      top: 25,
+      left: 42,
+      right: 42,
+      top: 28,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -137,8 +127,8 @@ class _TftCluster extends StatelessWidget {
 
   Widget _soundLabel() {
     return Positioned(
-      left: 284,
-      top: 24,
+      left: 300,
+      top: 27,
       width: 200,
       height: 22,
       child: Center(
@@ -163,10 +153,10 @@ class _TftCluster extends StatelessWidget {
 
   Widget _tachometer() {
     return Positioned(
-      left: 42,
-      top: 55,
-      width: 676,
-      height: 78,
+      left: 40,
+      top: 66,
+      width: 720,
+      height: 92,
       child: CustomPaint(
         painter: LinearTachometerPainter(
           rpm: controller.rpm.value,
@@ -202,14 +192,14 @@ class _TftCluster extends StatelessWidget {
 
     return Positioned(
       left: 48,
-      top: 135,
-      width: 330,
-      height: 102,
+      top: 174,
+      width: 360,
+      height: 124,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           SizedBox(
-            width: 260,
+            width: 284,
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.bottomLeft,
@@ -236,9 +226,9 @@ class _TftCluster extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 6),
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.only(bottom: 16),
             child: Text(
               'km/h',
               style: englishText(
@@ -256,10 +246,10 @@ class _TftCluster extends StatelessWidget {
 
   Widget _gear() {
     return Positioned(
-      right: 48,
-      top: 125,
-      width: 120,
-      height: 120,
+      right: 58,
+      top: 166,
+      width: 130,
+      height: 132,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -281,14 +271,14 @@ class _TftCluster extends StatelessWidget {
               onLongPressEnd: (_) => controller.cancelUpshift(),
               onLongPressCancel: () => controller.cancelUpshift(),
               child: SizedBox(
-                width: 120,
-                height: 76,
+                width: 130,
+                height: 86,
                 child: Align(
                   alignment: Alignment.bottomLeft,
                   child: Text(
                     controller.gear.value,
                     key: const Key('gear-value'),
-                    style: gearText(68),
+                    style: gearText(78),
                   ),
                 ),
               ),
@@ -302,27 +292,27 @@ class _TftCluster extends StatelessWidget {
   Widget _dataRail() {
     return Positioned(
       left: 42,
-      top: 245,
-      width: 676,
-      height: 68,
+      top: 318,
+      width: 716,
+      height: 86,
       child: CustomPaint(
         painter: DataRailPainter(),
         child: Stack(
           children: [
             Positioned(
               left: 32,
-              top: 14,
+              top: 18,
               child: _metric('TRIP A', controller.tripA),
             ),
             Positioned(
               left: 184,
-              top: 14,
+              top: 18,
               child: _metric('RANGE', controller.range),
             ),
             Positioned(
-              left: 376,
-              top: 12,
-              width: 260,
+              left: 398,
+              top: 18,
+              width: 278,
               child: Column(
                 children: [
                   _gauge(
@@ -401,9 +391,9 @@ class _TftCluster extends StatelessWidget {
   Widget _statusRail() {
     return Positioned(
       left: 42,
-      top: 317,
-      width: 676,
-      height: 43,
+      top: 414,
+      width: 716,
+      height: 52,
       child: Row(
         children: [
           SizedBox(
@@ -416,8 +406,8 @@ class _TftCluster extends StatelessWidget {
           SizedBox(width: 65, child: _status('ABS', '${controller.abs}')),
           const _Divider(),
           SizedBox(
-            width: 210,
-            height: 43,
+            width: 232,
+            height: 52,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.center,
@@ -481,7 +471,7 @@ class _Divider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(width: 1, height: 29, color: const Color(0xFF283033));
+    return Container(width: 1, height: 34, color: const Color(0xFF283033));
   }
 }
 

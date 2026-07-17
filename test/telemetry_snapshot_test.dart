@@ -64,6 +64,29 @@ void main() {
     expect(snapshot.toJson(), containsPair('speed', 128));
   });
 
+  test('serializes Tencent location metadata for MQTT receivers', () {
+    const snapshot = TelemetrySnapshot(
+      latitude: 22.749939,
+      longitude: 113.276142,
+      locationAccuracyMeters: 8.5,
+      locationUpdatedAt: 1780992000123,
+      locationSource: 'tencent_location_sdk',
+      locationProvider: 'gps',
+      locationBearingDegrees: 92,
+      locationCity: 'Foshan',
+      locationAddress: 'Poly Lily Garden, Shunde',
+    );
+
+    final json = snapshot.toJson();
+    expect(json, containsPair('latitude', 22.749939));
+    expect(json, containsPair('longitude', 113.276142));
+    expect(json, containsPair('locationSource', 'tencent_location_sdk'));
+    expect(json, containsPair('locationProvider', 'gps'));
+    expect(json, containsPair('locationBearingDegrees', 92));
+    expect(json, containsPair('locationCity', 'Foshan'));
+    expect(json, containsPair('locationAddress', 'Poly Lily Garden, Shunde'));
+  });
+
   test('publishes the latest vehicle state after MQTT connects', () async {
     final source = _FakeTelemetrySource();
     final controller = TelemetryController(source: source);

@@ -98,6 +98,10 @@ class TelemetryController extends ChangeNotifier {
   double? locationAccuracyMeters;
   int? locationUpdatedAt;
   String? locationSource;
+  String? locationProvider;
+  double? locationBearingDegrees;
+  String? locationCity;
+  String? locationAddress;
 
   Timer? _timer;
   StreamSubscription<DeviceTelemetryUpdate>? _deviceSubscription;
@@ -235,12 +239,19 @@ class TelemetryController extends ChangeNotifier {
 
     if (update.latitude case final newLatitude?) {
       // 只有定位变了才更新
-      if (newLatitude != latitude || update.longitude != longitude) {
+      if (newLatitude != latitude ||
+          update.longitude != longitude ||
+          update.locationUpdatedAt != locationUpdatedAt ||
+          update.locationAddress != locationAddress) {
         latitude = newLatitude;
         longitude = update.longitude;
         locationAccuracyMeters = update.locationAccuracyMeters;
         locationUpdatedAt = update.locationUpdatedAt;
         locationSource = update.locationSource;
+        locationProvider = update.locationProvider;
+        locationBearingDegrees = update.locationBearingDegrees;
+        locationCity = update.locationCity;
+        locationAddress = update.locationAddress;
         changed = true;
       }
     }
@@ -285,6 +296,10 @@ class TelemetryController extends ChangeNotifier {
       locationAccuracyMeters: locationAccuracyMeters,
       locationUpdatedAt: locationUpdatedAt,
       locationSource: locationSource,
+      locationProvider: locationProvider,
+      locationBearingDegrees: locationBearingDegrees,
+      locationCity: locationCity,
+      locationAddress: locationAddress,
     );
   }
 
@@ -308,6 +323,19 @@ class TelemetryController extends ChangeNotifier {
     if (snapshot.odo case final value?) odo = value;
     if (snapshot.tripA case final value?) tripA = value;
     if (snapshot.range case final value?) range = value;
+    if (snapshot.latitude case final value?) latitude = value;
+    if (snapshot.longitude case final value?) longitude = value;
+    if (snapshot.locationAccuracyMeters case final value?) {
+      locationAccuracyMeters = value;
+    }
+    if (snapshot.locationUpdatedAt case final value?) locationUpdatedAt = value;
+    if (snapshot.locationSource case final value?) locationSource = value;
+    if (snapshot.locationProvider case final value?) locationProvider = value;
+    if (snapshot.locationBearingDegrees case final value?) {
+      locationBearingDegrees = value;
+    }
+    if (snapshot.locationCity case final value?) locationCity = value;
+    if (snapshot.locationAddress case final value?) locationAddress = value;
     notifyListeners();
   }
 

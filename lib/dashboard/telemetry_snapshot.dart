@@ -26,6 +26,10 @@ class TelemetrySnapshot {
     this.locationAccuracyMeters,
     this.locationUpdatedAt,
     this.locationSource,
+    this.locationProvider,
+    this.locationBearingDegrees,
+    this.locationCity,
+    this.locationAddress,
   });
 
   final int? sequence;
@@ -52,6 +56,10 @@ class TelemetrySnapshot {
   final double? locationAccuracyMeters;
   final int? locationUpdatedAt;
   final String? locationSource;
+  final String? locationProvider;
+  final double? locationBearingDegrees;
+  final String? locationCity;
+  final String? locationAddress;
 
   factory TelemetrySnapshot.fromJsonString(String payload) {
     final value = jsonDecode(payload);
@@ -87,6 +95,10 @@ class TelemetrySnapshot {
       locationAccuracyMeters: _double(json['locationAccuracyMeters']),
       locationUpdatedAt: _int(json['locationUpdatedAt']),
       locationSource: _string(json['locationSource']),
+      locationProvider: _string(json['locationProvider']),
+      locationBearingDegrees: _double(json['locationBearingDegrees']),
+      locationCity: _string(json['locationCity']),
+      locationAddress: _string(json['locationAddress']),
     );
   }
 
@@ -117,6 +129,10 @@ class TelemetrySnapshot {
       'locationAccuracyMeters': locationAccuracyMeters,
       'locationUpdatedAt': locationUpdatedAt,
       'locationSource': locationSource,
+      'locationProvider': locationProvider,
+      'locationBearingDegrees': locationBearingDegrees,
+      'locationCity': locationCity,
+      'locationAddress': locationAddress,
     }..removeWhere((key, value) => value == null);
   }
 
