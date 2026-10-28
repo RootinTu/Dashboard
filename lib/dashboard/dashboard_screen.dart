@@ -5,16 +5,17 @@ import 'dashboard_painters.dart';
 import 'mqtt_config.dart';
 import 'mqtt_telemetry_source.dart';
 import 'telemetry_controller.dart';
-
-const _labelOdo = '\u603B\u91CC\u7A0B';
-const _labelTrip = '\u91CC\u7A0B 1';
-const _labelRange = '\u7EED\u822A\u91CC\u7A0B';
-const _labelBattery = '\u84C4\u7535\u6C60\u7535\u538B';
-const _labelFrontTire = '\u524D\u8F6E';
-const _labelRearTire = '\u540E\u8F6E';
+import 'telemetry_snapshot.dart';
+import 'reference_digits.dart';
 
 class DashboardScreen extends StatefulWidget {
-  const DashboardScreen({super.key});
+  const DashboardScreen({
+    super.key,
+    this.referencePreview = const bool.fromEnvironment('REFERENCE_PREVIEW'),
+  });
+
+  /// Fixed photograph values without device readings or simulation timers.
+  final bool referencePreview;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -26,6 +27,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.referencePreview) {
+      controller = TelemetryController(simulate: false)
+        ..applySnapshot(
+          const TelemetrySnapshot(
+            speed: 0,
+            rpm: 5,
+            gear: 'N',
+            coolantTempC: 60,
+            odo: '999999 km',
+            tripA: '99999.9 km',
+            tcs: 3,
+            abs: 1,
+            frontTireBar: 2.4,
+            rearTireBar: 2.4,
+          ),
+        );
+      return;
+    }
     final mqttConfig = MqttConfig.fromEnvironment();
     controller = mqttConfig.enabled
         ? TelemetryController(
@@ -43,20 +62,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF020303),
-      body: Center(
-        child: FittedBox(
-          fit: BoxFit.contain,
-          child: AnimatedBuilder(
-            animation: controller,
-            builder: (context, _) => _ReferenceTft(controller: controller),
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: Colors.black,
+    body: SizedBox.expand(
+      child: FittedBox(
+        fit: BoxFit.contain,
+        child: AnimatedBuilder(
+          animation: controller,
+          // Text and vector paths share one fixed coordinate system. The
+          // surrounding FittedBox scales both together, including on devices
+          // whose system accessibility setting requests larger text.
+          builder: (context, _) => MediaQuery.withNoTextScaling(
+            child: _ReferenceTft(controller: controller),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }
 
 class _ReferenceTft extends StatelessWidget {
@@ -66,521 +88,256 @@ class _ReferenceTft extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      key: const Key('tft-cluster'),
-      width: 800,
-      height: 480,
-      decoration: BoxDecoration(
-        color: const Color(0xFF050707),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0xD9000000),
-            blurRadius: 24,
-            spreadRadius: 7,
-            offset: Offset(0, 13),
-          ),
-        ],
-      ),
-      child: CustomPaint(
-        painter: ClusterSurfacePainter(),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            _topStatus(),
-              _tachometer(),
-            _gear(),
-            _leftGauges(),
-            _speed(),
-            _connectionStatus(),
-            _bottomPanel(),
-            _gearTouchLayer(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _topStatus() {
-    return Positioned(
-      left: 39,
-      right: 8,
-      top: 8,
-      height: 32,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          telemetryText('27\u00B0C', size: 22, color: referenceWhite),
-          const Spacer(),
-          _pill('ABS', referenceYellow),
-          const SizedBox(width: 13),
-          _pill('TC', referenceYellow),
-          const SizedBox(width: 13),
-          const Icon(
-            Icons.warning_amber_rounded,
-            color: referenceRed,
-            size: 25,
-          ),
-          const Spacer(),
-          const Icon(
-            Icons.engineering_outlined,
-            color: referenceYellow,
-            size: 25,
-          ),
-          const SizedBox(width: 14),
-          const Icon(Icons.oil_barrel, color: referenceRed, size: 23),
-          const SizedBox(width: 38),
-          Text(controller.clock, style: numericText(22, color: referenceWhite)),
-        ],
-      ),
-    );
-  }
-
-  Widget _pill(String value, Color color) {
-    return Container(
-      width: 30,
-      height: 30,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        border: Border.all(color: color, width: 2),
-      ),
-      child: Text(
-        value,
-        style: englishText(
-          8,
-          color: color,
-          spacing: -0.6,
-          weight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
-  // 档位：实现了右下角线框包围和淡色背景
-  Widget _gear() {
-    return Positioned(
-      left: 0,
-      top: 45,
-      width: 112,
-      height: 104,
-      child: Container(
-        decoration: BoxDecoration(
-          color: referenceCyanSoft.withValues(alpha: 0),
-          border: Border(
-            bottom: BorderSide(
-              color: referenceCyanSoft.withValues(alpha: 0),
-              width: 2,
-            ), // 底部边线
-            right: BorderSide(
-              color: referenceCyanSoft.withValues(alpha: 0),
-              width: 2,
-            ), // 右侧边线
-          ),
-          borderRadius: const BorderRadius.only(
-            bottomRight: Radius.circular(16), // 圆润拐角
-          ),
-        ),
-        padding: const EdgeInsets.only(left: 18, top: 16),
-        alignment: Alignment.topLeft,
-        child: Text(
-          controller.gear.value,
-          key: const Key('gear-value'),
-          style: gearText(68),
-        ),
-      ),
-    );
-  }
-
-  Widget _gearTouchLayer() {
-    return Positioned(
-      left: 0,
-      top: 45,
-      width: 112,
-      height: 104,
-      child: Listener(
-        key: const Key('throttle-hit-target'),
-        behavior: HitTestBehavior.opaque,
-        onPointerDown: (_) => controller.setThrottlePressed(true),
-        onPointerUp: (_) => controller.setThrottlePressed(false),
-        onPointerCancel: (_) => controller.setThrottlePressed(false),
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onLongPressStart: (_) => controller.requestUpshift(),
-          onLongPressEnd: (_) => controller.cancelUpshift(),
-          onLongPressCancel: () => controller.cancelUpshift(),
-        ),
-      ),
-    );
-  }
-
-  Widget _tachometer() {
-    return Positioned(
-      left: 0,
-      top: 68,
-      width: 800,
-      height: 180,
-      child: CustomPaint(
-        painter: ReferenceTachometerPainter(
-          rpm: controller.rpm.value,
-          numberStyle: numericText(
-            18,
-            color: referenceWhite,
-            italic: true,
-            weight: FontWeight.w700,
-          ),
-          captionStyle: englishText(
-            10,
-            color: referenceCyan,
-            italic: true,
-            weight: FontWeight.w500,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _leftGauges() {
-    return Positioned(
-      left: 135,
-      top: 218,
-      width: 278,
-      height: 90,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _linearGauge(
-            iconAsset: 'lib/icon/water_temp.png',
-            value: controller.engineTemp,
-            valueText: '${controller.coolantTempC.round()}\u00B0C',
-          ),
-          const SizedBox(height: 16),
-          Transform.translate(
-            offset: const Offset(-39, 0),
-            child: _linearGauge(
-              iconAsset: 'lib/icon/oil.png',
-              value: controller.fuel,
-              valueText: '${controller.fuelPercent.round()}%',
-              iconColor: referenceYellow,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _linearGauge({
-    required String iconAsset,
-    required double value,
-    required String valueText,
-    Color iconColor = referenceWhite,
-  }) {
-    return Row(
-      children: [
-        Image.asset(iconAsset, width: 24, height: 24, color: iconColor),
-        const SizedBox(width: 18),
-        SizedBox(
-          width: 176,
-          height: 8,
-          child: CustomPaint(painter: ReferenceGaugePainter(value: value)),
-        ),
-        const SizedBox(width: 12),
-        SizedBox(
-          width: 48,
-          child: Text(
-            valueText,
-            textAlign: TextAlign.right,
-            style: numericText(11, color: referenceWhite.withValues(alpha: .9)),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _speed() {
     final speed = controller.speed.value.clamp(
       0,
       TelemetryController.maxSpeedKph,
     );
-    final atTopSpeed = speed >= TelemetryController.maxSpeedKph;
-
-    return Positioned(
-      right: 4,
-      top: 218,
-      width: 132,
-      height: 110,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          SizedBox(
-            height: 84,
-            child: FittedBox(
-              alignment: Alignment.centerRight,
-              fit: BoxFit.contain,
-              child: Text(
-                '$speed',
-                key: const Key('speed-value'),
-                maxLines: 1,
-                style: speedText(
-                  96,
-                  color: atTopSpeed ? referenceRed : referenceWhite,
-                ),
-              ),
+    return SizedBox(
+      key: const Key('tft-cluster'),
+      width: 800,
+      height: 480,
+      child: Center(
+        child: SizedBox(
+          width: 800,
+          height: 390,
+          child: CustomPaint(
+            painter: SupersportClusterPainter(
+              rpm: controller.rpm.value,
+              coolantTempC: controller.coolantTempC,
             ),
-          ),
-          const SizedBox(height: 6),
-          Padding(
-            padding: const EdgeInsets.only(right: 2),
-            child: Text(
-              'km/h',
-              style: englishText(
-                17,
-                color: referenceWhite,
-                italic: true,
-                weight: FontWeight.w600,
-              ),
+            child: Stack(
+              children: [
+                _clock(),
+                _odometer(),
+                _speed(speed),
+                _averageSpeed(),
+                _trip(),
+                _temperature(),
+                _gear(),
+                _bottomReadouts(),
+                _gearTouchLayer(),
+              ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _connectionStatus() {
-    return Positioned(
-      left: 350,
-      top: 356,
-      width: 100,
-      height: 32,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(Icons.sync, color: referenceWhite, size: 25),
-          const SizedBox(width: 9),
-          Text(
-            'ON',
-            style: englishText(
-              18,
-              color: referenceWhite,
-              weight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _bottomPanel() {
-    final voltage = controller.batteryVoltageV?.toStringAsFixed(1) ?? '12.1';
-
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      height: 87,
-      child: CustomPaint(
-        painter: BottomInfoPanelPainter(),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(30, 14, 24, 10),
-          child: Row(
-            children: [
-              Expanded(child: _bottomMetric(_labelOdo, '1km')),
-              const _BottomDivider(),
-              Expanded(child: _bottomMetric(_labelTrip, controller.tripA)),
-              const _BottomDivider(),
-              Expanded(child: _bottomMetric(_labelRange, controller.range)),
-              const _BottomDivider(),
-              Expanded(child: _bottomMetric(_labelBattery, '${voltage}v')),
-              const _BottomDivider(),
-              SizedBox(
-                width: 164,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    _tireValue(_labelFrontTire, controller.frontTireBar),
-                    const SizedBox(height: 10),
-                    _tireValue(_labelRearTire, controller.rearTireBar),
-                  ],
-                ),
-              ),
-            ],
           ),
         ),
       ),
     );
   }
 
-  Widget _bottomMetric(String label, String value) {
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(label, style: chineseText(14, color: referenceCyanSoft)),
-        const SizedBox(height: 10),
-        telemetryText(value, size: 17, color: referenceWhite, spacing: -0.2),
-      ],
-    );
-  }
+  Widget _clock() => Positioned(
+    left: 52,
+    top: 11,
+    child: Text(controller.clock, style: clusterText(20)),
+  );
 
-  Widget _tireValue(String label, double value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
+  Widget _odometer() => Positioned(
+    right: 50,
+    top: 11,
+    child: SizedBox(
+      width: 246,
+      height: 19,
+      child: FittedBox(
+        fit: BoxFit.fill,
+        child: Text('ODO ${controller.odo}', style: clusterText(18)),
+      ),
+    ),
+  );
+
+  Widget _speed(int speed) => Positioned(
+    left: 28,
+    top: 101,
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: chineseText(13, color: referenceCyanSoft)),
-        const SizedBox(width: 16),
-        telemetryText(
-          '${value.toStringAsFixed(1)} bar',
-          size: 17,
-          color: referenceWhite,
-          spacing: -0.4,
+        Semantics(
+          label: '${speed.toString().padLeft(3, '0')} km/h',
+          child: CustomPaint(
+            key: const Key('speed-value'),
+            size: const Size(294, 64),
+            painter: ReferenceSpeedPainter(
+              speed: speed,
+              warning: speed >= TelemetryController.maxSpeedKph,
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 38, top: 3),
+          child: Text('km/h', style: clusterText(14, italic: true, spacing: 2)),
         ),
       ],
-    );
-  }
-}
-
-class _BottomDivider extends StatelessWidget {
-  const _BottomDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 1.4,
-      height: 52,
-      margin: const EdgeInsets.symmetric(horizontal: 10),
-      color: referenceCyan.withValues(alpha: .45),
-    );
-  }
-}
-
-TextStyle chineseText(
-  double size, {
-  Color color = referenceWhite,
-  FontWeight weight = FontWeight.w600,
-}) {
-  return TextStyle(
-    fontSize: size,
-    color: color,
-    fontWeight: weight,
-    height: 1,
-    shadows: [Shadow(color: color.withValues(alpha: .25), blurRadius: 5)],
+    ),
   );
-}
 
-TextStyle englishText(
-  double size, {
-  Color color = referenceWhite,
-  double spacing = 0.2,
-  bool italic = false,
-  FontWeight weight = FontWeight.w500,
-}) {
-  return TextStyle(
-    fontFamily: 'Orbitron',
-    fontSize: size,
-    color: color,
-    letterSpacing: spacing,
-    fontStyle: italic ? FontStyle.italic : FontStyle.normal,
-    fontWeight: weight,
-    height: 1,
-    shadows: [Shadow(color: color.withValues(alpha: .28), blurRadius: 6)],
+  Widget _averageSpeed() => Positioned(
+    left: 9,
+    top: 197,
+    width: 177,
+    child: Row(
+      children: [
+        Text('平均时速', style: chineseClusterText(12)),
+        const Spacer(),
+        Text('125', style: clusterText(12)),
+        const SizedBox(width: 11),
+        Text('km/h', style: clusterText(8)),
+      ],
+    ),
   );
-}
 
-TextStyle numericText(
-  double size, {
-  Color color = referenceWhite,
-  double spacing = 0.2,
-  bool italic = false,
-  FontWeight weight = FontWeight.w400,
-}) {
-  return TextStyle(
-    fontFamily: 'Michroma',
-    fontSize: size,
-    color: color,
-    letterSpacing: spacing,
-    fontStyle: italic ? FontStyle.italic : FontStyle.normal,
-    fontWeight: weight,
-    height: 1,
-    shadows: [Shadow(color: color.withValues(alpha: .32), blurRadius: 6)],
+  Widget _trip() => Positioned(
+    left: 9,
+    top: 213,
+    child: Row(
+      children: [
+        Text('TRIP', style: clusterText(11, color: Colors.black)),
+        const SizedBox(width: 27),
+        Text(controller.tripA, style: clusterText(11, color: Colors.black)),
+      ],
+    ),
   );
-}
 
-TextStyle speedText(double size, {Color color = referenceWhite}) {
-  return TextStyle(
-    fontFamily: 'Michroma',
-    fontSize: size,
-    color: color,
-    height: .85,
-    letterSpacing: -5,
-    fontStyle: FontStyle.normal,
-    fontWeight: FontWeight.w400,
-    shadows: const [],
+  Widget _temperature() => Positioned(
+    right: 105,
+    top: 167,
+    width: 48,
+    child: Align(
+      alignment: Alignment.centerRight,
+      child: Text(
+        '${controller.coolantTempC.round()}°C',
+        style: clusterText(10),
+      ),
+    ),
   );
-}
 
-TextStyle gearText(double size) {
-  return TextStyle(
-    fontFamily: 'Orbitron',
-    fontSize: size,
-    color: referenceGreen,
-    fontWeight: FontWeight.w600,
-    height: .82,
-    shadows: const [],
+  Widget _gear() => Positioned(
+    right: 12,
+    top: 193,
+    width: 111,
+    height: 92,
+    child: Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: clusterGreen,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Semantics(
+        key: const Key('gear-value'),
+        label: controller.gear.value,
+        child: controller.gear.value == 'N'
+            ? const CustomPaint(
+                size: Size(94, 78),
+                painter: ReferenceNeutralPainter(),
+              )
+            : Text(
+                controller.gear.value,
+                style: clusterText(78, color: Colors.black, spacing: -4),
+              ),
+      ),
+    ),
   );
-}
 
-Widget telemetryText(
-  String value, {
-  required double size,
-  Color color = referenceWhite,
-  double spacing = 0.2,
-  bool italic = false,
-}) {
-  final spans = <InlineSpan>[];
-  final numberPattern = RegExp(r'\d+(?:\.\d+)?');
-  var cursor = 0;
+  Widget _gearTouchLayer() => Positioned(
+    right: 12,
+    top: 193,
+    width: 111,
+    height: 92,
+    child: Listener(
+      key: const Key('throttle-hit-target'),
+      behavior: HitTestBehavior.opaque,
+      onPointerDown: (_) => controller.setThrottlePressed(true),
+      onPointerUp: (_) => controller.setThrottlePressed(false),
+      onPointerCancel: (_) => controller.setThrottlePressed(false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onLongPressStart: (_) => controller.requestUpshift(),
+        onLongPressEnd: (_) => controller.cancelUpshift(),
+        onLongPressCancel: controller.cancelUpshift,
+      ),
+    ),
+  );
 
-  for (final match in numberPattern.allMatches(value)) {
-    if (match.start > cursor) {
-      spans.add(
-        TextSpan(
-          text: value.substring(cursor, match.start),
-          style: englishText(
-            size,
-            color: color,
-            spacing: spacing,
-            italic: italic,
-          ),
+  // Fixed photograph anchors avoid flex/font metrics moving adjacent readouts.
+  Widget _bottomReadouts() => Positioned(
+    left: 0,
+    right: 0,
+    top: 353,
+    height: 34,
+    child: Stack(
+      children: [
+        _statusColumn(120, 22, 'P', '3'),
+        _statusColumn(171, 32, 'EB', '3'),
+        _statusColumn(222, 55, 'TCS', '${controller.tcs}'),
+        _statusColumn(287, 110, 'ABS', controller.abs > 0 ? 'ON ROAD' : 'OFF'),
+        Positioned(
+          left: 470,
+          top: 0,
+          width: 180,
+          height: 34,
+          child: _tireColumn(),
+        ),
+      ],
+    ),
+  );
+
+  Widget _statusColumn(double left, double width, String title, String value) =>
+      Positioned(
+        left: left,
+        top: 0,
+        width: width,
+        height: 34,
+        child: Column(
+          children: [
+            Text(title, style: clusterText(14)),
+            const SizedBox(height: 5),
+            FittedBox(child: Text(value, style: clusterText(14))),
+          ],
         ),
       );
-    }
-    spans.add(
-      TextSpan(
-        text: match.group(0),
-        style: numericText(
-          size,
-          color: color,
-          spacing: spacing,
-          italic: italic,
-          weight: FontWeight.w600,
+
+  Widget _tireColumn() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      SizedBox(
+        height: 13,
+        child: FittedBox(
+          fit: BoxFit.fill,
+          child: Text(
+            'FW  ${controller.frontTireBar.toStringAsFixed(1)}Bar 30°C',
+            style: clusterText(14),
+          ),
         ),
       ),
-    );
-    cursor = match.end;
-  }
-
-  if (cursor < value.length) {
-    spans.add(
-      TextSpan(
-        text: value.substring(cursor),
-        style: englishText(
-          size,
-          color: color,
-          spacing: spacing,
-          italic: italic,
+      const SizedBox(height: 6),
+      SizedBox(
+        height: 13,
+        child: FittedBox(
+          fit: BoxFit.fill,
+          child: Text(
+            'RW  ${controller.rearTireBar.toStringAsFixed(1)}Bar 30°C',
+            style: clusterText(14),
+          ),
         ),
       ),
-    );
-  }
-
-  return Text.rich(TextSpan(children: spans));
+    ],
+  );
 }
+
+TextStyle clusterText(
+  double size, {
+  Color color = Colors.white,
+  bool italic = false,
+  double spacing = 0,
+}) => TextStyle(
+  fontFamily: 'Michroma',
+  fontSize: size,
+  color: color,
+  fontStyle: italic ? FontStyle.italic : FontStyle.normal,
+  letterSpacing: spacing,
+  height: 1,
+);
+
+TextStyle chineseClusterText(double size) => const TextStyle(
+  fontFamily: 'NotoSansSC',
+  color: Colors.white,
+  fontWeight: FontWeight.w400,
+  height: 1,
+).copyWith(fontSize: size);

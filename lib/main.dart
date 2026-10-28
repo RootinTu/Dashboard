@@ -33,7 +33,8 @@ class ApexDashApp extends StatelessWidget {
         ),
         fontFamily: 'Orbitron',
       ),
-      home: showBootAnimation
+      home:
+          showBootAnimation && !const bool.fromEnvironment('REFERENCE_PREVIEW')
           ? const BootVideoScreen()
           : const DashboardScreen(),
     );
