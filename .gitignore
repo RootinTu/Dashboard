@@ -18,3 +18,8 @@ Thumbs.db
 
 # Logs
 *.log
+
+# 临时产物 / 打包快照
+.codex_tmp/
+dashboard-site*.tar
+android/.kotlin/

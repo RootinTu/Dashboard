@@ -1,0 +1,12 @@
+
+from PIL import Image
+shot = Image.open(r"C:\Users\xx004\Documents\flutter\cluster_web\shot.png").convert("RGB")
+ref  = Image.open(r"C:\Users\xx004\Documents\flutter\build\reference_capture\ref_yb2_800x390.png").convert("RGB")
+box = (200, 80, 500, 250)
+S = 3
+w=(box[2]-box[0])*S; h=(box[3]-box[1])*S
+c = Image.new("RGB",(w,h*2+3),(255,255,0))
+c.paste(ref.crop(box).resize((w,h), Image.NEAREST),(0,0))
+c.paste(shot.crop(box).resize((w,h), Image.NEAREST),(0,h+3))
+c.save(r"C:\Users\xx004\Documents\flutter\cluster_web\z_fuel2.png")
+print(c.size)

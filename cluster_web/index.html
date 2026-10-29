@@ -1,0 +1,479 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>YB2 cluster · SVG prototype v2（可交互）</title>
+<style>
+  :root{
+    --band:#12171C; --plate:#363234; --temp:#373536;
+    --rule1:#3C3A3B; --rule2:#353333;
+    --rail:#3D3D3D; --railBright:#939393; --lip:#454545;
+    --red:#FF0000; --tick:#CF1A1B;
+    --amber:#FFA016; --amberEdge:#493009;
+    --font:"Segoe UI","Microsoft YaHei",Roboto,system-ui,sans-serif;
+    --mono:"Consolas","SF Mono",ui-monospace,monospace;
+  }
+  html,body{margin:0;background:#0a0a0a;color:#9aa0a6;font:12px var(--font)}
+  .frame{position:relative;width:800px;height:390px;margin:0;background:#000;
+         box-shadow:0 0 0 1px #1b1b1b,0 18px 50px #000}
+  svg{display:block;width:800px;height:390px}
+  #ref{position:absolute;inset:0;width:800px;height:390px;opacity:0;pointer-events:none}
+  .panel{width:800px;margin:10px 0 26px;display:grid;
+         grid-template-columns:repeat(2,1fr);gap:8px 22px}
+  .row{display:flex;align-items:center;gap:10px}
+  .row label{width:56px;color:#c7ccd1}
+  .row input[type=range]{flex:1;height:3px;-webkit-appearance:none;appearance:none;
+         background:#242a30;border-radius:2px;outline:none}
+  .row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;
+         border-radius:50%;background:#FFA016;cursor:pointer}
+  .row output{width:74px;text-align:right;font:12px var(--mono);color:#fff}
+  .bar{width:800px;margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  button{background:#1b2026;color:#dfe3e6;border:1px solid #2c343c;border-radius:4px;
+         padding:5px 11px;font:12px var(--font);cursor:pointer}
+  button:hover{background:#232a31}
+  button.on{background:#3a2a12;border-color:#7a5418;color:#FFB84D}
+  #perf{margin-left:auto;font:12px var(--mono);color:#7ee787;white-space:pre}
+  kbd{background:#22282e;border-radius:3px;padding:0 4px;color:#c7ccd1}
+</style>
+</head>
+<body>
+<div class="frame">
+  <svg id="cluster" viewBox="0 0 800 390" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="amberGrad" x1="0" y1="0" x2="1" y2="0">
+        <stop offset="0" stop-color="#FFA016" stop-opacity="0"/>
+        <stop offset=".18" stop-color="#493009"/>
+        <stop offset=".51" stop-color="#FFA016"/>
+        <stop offset=".83" stop-color="#493009"/>
+        <stop offset="1" stop-color="#FFA016" stop-opacity="0"/>
+      </linearGradient>
+      <filter id="soft1" x="-5%" y="-400%" width="110%" height="900%">
+        <feGaussianBlur stdDeviation="1"/>
+      </filter>
+    </defs>
+    <rect x="10" y="35.9" width="780" height="2" fill="url(#amberGrad)" filter="url(#soft1)"/>
+    <rect x="10" y="35.9" width="780" height="2" fill="url(#amberGrad)"/>
+    <rect x="84" y="343.5" width="665" height="2.1" fill="url(#amberGrad)"/>
+    <polygon fill="var(--band)"
+             points="0,228 248,228 505,91 800,91 800,141 600,141 325,282 0,282"/>
+    <g id="rails"></g>
+    <polyline points="0,288.5 328,288.5 604,143.6" fill="none"
+              stroke="var(--railBright)" stroke-width="2.4"/>
+    <line x1="500" y1="86.6" x2="800" y2="85.3" stroke="var(--lip)" stroke-width="1.8"/>
+    <g id="tach">
+      <rect x="491" y="81.2" width="309" height="1.8" fill="var(--red)"/>
+      <rect id="rpmCursor" x="505" y="76.6" width="2.6" height="11" fill="#fff"/>
+      <g stroke="var(--red)" stroke-width="1.6" id="tachTicks"></g>
+      <polygon points="754,81 800,81 800,141 790,141" fill="var(--red)"/>
+      <line x1="762" y1="82" x2="798" y2="142" stroke="#000" stroke-width="2.6"/>
+    </g>
+    <g id="tempG">
+      <polygon fill="var(--temp)" points="548,168 592,144 637,144 611,168"/>
+      <rect x="640" y="143.5" width="81" height="3.1" fill="var(--rule1)"/>
+      <rect x="596" y="151.8" width="200" height="2" fill="var(--rule2)"/>
+      <g id="tempCells"></g>
+      <g stroke="#E2DFE2" stroke-width="1.6" fill="none">
+        <line x1="593.5" y1="146" x2="593.5" y2="158"/>
+        <line x1="594" y1="148.6" x2="601.5" y2="148.6"/>
+        <line x1="594" y1="152.4" x2="601.5" y2="152.4"/>
+        <line x1="594" y1="156.2" x2="601.5" y2="156.2"/>
+      </g>
+      <g stroke="#B6B4B8" stroke-width="1.5" fill="none">
+        <path d="M584,160.2 c1.7,2.2 4.9,-2.2 6.6,0 c1.7,2.2 4.9,-2.2 6.6,0 c1.7,2.2 4.9,-2.2 6.6,0"/>
+        <path d="M584,164.5 c1.7,2.2 4.9,-2.2 6.6,0 c1.7,2.2 4.9,-2.2 6.6,0 c1.7,2.2 4.9,-2.2 6.6,0"/>
+      </g>
+    </g>
+    <g id="fuelG">
+      <polygon fill="var(--plate)"
+               points="186,206 208,206 230,195 275.4,195 466,94.8 466,112 254,225 186,225"/>
+      <g id="fuelCells"></g>
+      <rect x="232.6" y="219.4" width="14.2" height="2" rx="0.7" fill="#fff"/>
+      <rect x="233.2" y="199" width="13.2" height="22.4" rx="1.2" fill="#fff"/>
+      <rect x="236.3" y="201.3" width="6.4" height="5.7" fill="#363234"/>
+      <path d="M245.6,199.5 C247.4,200.2 247.7,202.4 247.7,204.6 C247.7,208.4 247.6,211.2 247,213.4 C246.4,215.4 245.6,216.8 244.2,217 L249.5,217"
+            fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>
+    </g>
+    <polygon fill="#FD8900" points="0,207 208,207 181,225 0,225"/>
+    <g id="gearT">
+      <rect x="704.5" y="232.5" width="75" height="66" rx="7"
+            fill="#16191D" stroke="#9C9A9D" stroke-width="1.6"/>
+      <rect x="718" y="247" width="47" height="9" fill="#fff"/>
+      <rect x="738" y="247" width="8" height="41" fill="#fff"/>
+    </g>
+    <g id="labels" font-family="var(--mono)" fill="#fff"></g>
+    <g id="keyIcon" stroke="#32E600" stroke-width="3" stroke-linecap="round" fill="none">
+      <circle cx="63" cy="368" r="8"/>
+      <line x1="55" y1="368" x2="33" y2="368"/>
+      <line x1="34" y1="368" x2="34" y2="376"/>
+      <line x1="43" y1="368" x2="43" y2="375"/>
+    </g>
+    <g id="speed" fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <g class="digit" transform="translate(42.9 102) skewX(-10)">
+        <path stroke-width="10" stroke="#505152"/>
+      </g>
+      <g class="digit" transform="translate(147.9 102) skewX(-10)">
+        <path stroke-width="10" stroke="#505152"/>
+      </g>
+      <g class="digit" transform="translate(245.9 102) skewX(-10)">
+        <path stroke-width="10.5" stroke="#fff"/>
+      </g>
+    </g>
+  </svg>
+  <img id="ref" alt="">
+</div>
+
+<div class="bar">
+  <button id="play">▶ 自动骑行</button>
+  <button id="reset">回到参考帧</button>
+  <button id="stress">压力测试：每帧全量重建</button>
+  <span style="opacity:.55">拖滑杆 / <kbd>空格</kbd> 播放 / <kbd>R</kbd> 叠参考图</span>
+  <span id="perf">—</span>
+</div>
+
+<div class="panel">
+  <div class="row"><label>车速</label><input id="sSpeed" type="range" min="0" max="199" value="0"><output id="oSpeed">0 km/h</output></div>
+  <div class="row"><label>转速</label><input id="sRpm" type="range" min="0" max="130" value="0"><output id="oRpm">0 rpm</output></div>
+  <div class="row"><label>油量</label><input id="sFuel" type="range" min="0" max="100" value="57"><output id="oFuel">57 %</output></div>
+  <div class="row"><label>水温</label><input id="sTemp" type="range" min="30" max="110" value="60"><output id="oTemp">60 °C</output></div>
+</div>
+
+<script>
+var NS = 'http://www.w3.org/2000/svg';
+function $(id){ return document.getElementById(id); }
+function mk(tag, attrs, parent){
+  var n = document.createElementNS(NS, tag);
+  for (var k in attrs) n.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(n);
+  return n;
+}
+function pts(list){ return list.map(function(p){ return p[0]+','+p[1]; }).join(' '); }
+
+var RAIL = {
+  points:[[0,284.3],[325,284.3],[562,157.1]],
+  gaps:[23,58,100,149,190,238,278,325,364,398,432,466,500,534,568],
+  wide:[58,149,238,325],
+  half:0.7, padNarrow:1.7, padWide:5.5, taper:3
+};
+(function(){
+  var P=RAIL.points, lens=[], i;
+  for(i=1;i<P.length;i++) lens.push(Math.hypot(P[i][0]-P[i-1][0], P[i][1]-P[i-1][1]));
+  function at(s){
+    var acc=0;
+    for(var k=0;k<lens.length;k++){
+      if(s<=acc+lens[k]||k===lens.length-1){
+        var t=Math.max(0,Math.min(1,(s-acc)/lens[k]));
+        return [P[k][0]+(P[k+1][0]-P[k][0])*t, P[k][1]+(P[k+1][1]-P[k][1])*t];
+      }
+      acc+=lens[k];
+    }
+    return P[P.length-1];
+  }
+  var queue=RAIL.gaps.concat([1e9]), start=0, segs=[];
+  queue.forEach(function(c){
+    var pad = RAIL.wide.indexOf(c)>=0 ? RAIL.padWide : RAIL.padNarrow;
+    if(c-pad-start>3) segs.push([start, c-pad]);
+    start=c+pad;
+  });
+  var g=$('rails');
+  segs.forEach(function(pr){
+    var a=at(pr[0]), b=at(pr[1]);
+    var dx=b[0]-a[0], dy=b[1]-a[1], len=Math.hypot(dx,dy)||1;
+    var ux=dx/len, uy=dy/len, nx=-uy, ny=ux, h=RAIL.half, t=Math.min(RAIL.taper,len/2);
+    mk('polygon',{fill:'var(--rail)', points:pts([
+      [a[0],a[1]],
+      [a[0]+ux*t+nx*h, a[1]+uy*t+ny*h],
+      [b[0]-ux*t+nx*h, b[1]-uy*t+ny*h],
+      [b[0],b[1]],
+      [b[0]-ux*t-nx*h, b[1]-uy*t-ny*h],
+      [a[0]+ux*t-nx*h, a[1]+uy*t-ny*h]
+    ])}, g);
+  });
+})();
+
+[515,554,607,654,708,755].forEach(function(x){
+  mk('line',{x1:x,y1:84,x2:x+3.6,y2:90},$('tachTicks'));
+});
+
+var RED_TICKS = [];
+[[55.2,283.3],[146.2,283.3],[235.2,283.3],[322.2,283.3]].forEach(function(p){
+  RED_TICKS.push(mk('rect',{x:p[0],y:p[1],width:5.4,height:2,fill:'var(--tick)'},$('cluster')));
+});
+[[390,250.2],[457.4,214.9],[523.4,179.4]].forEach(function(m){
+  RED_TICKS.push(mk('polygon',{fill:'var(--tick)', points:pts([
+    [m[0],m[1]],[m[0]+5.2,m[1]-2.79],[m[0]+5.2,m[1]-1.2],[m[0],m[1]+1.6]
+  ])}, $('cluster')));
+});
+
+/* 数字骨架：74x57，笔画宽 10。
+   0 / 8 用"圆角方框环"（和参考图完全一致），其余用圆端折线。 */
+var GW=74, GH=57, YM=GH/2;
+var RING = 'M12,0 H62 A12,12 0 0 1 74,12 V45 A12,12 0 0 1 62,57 ' +
+           'H12 A12,12 0 0 1 0,45 V12 A12,12 0 0 1 12,0 Z';
+var GLYPH = {
+  '0': [RING],
+  '1': [[[74,0],[74,GH]]],
+  '2': [[[0,0],[GW,0],[GW,YM],[0,YM],[0,GH],[GW,GH]]],
+  '3': [[[0,0],[GW,0],[GW,GH],[0,GH]], [[2,YM],[GW,YM]]],
+  '4': [[[0,0],[0,YM],[GW,YM]], [[GW,0],[GW,GH]]],
+  '5': [[[GW,0],[0,0],[0,YM],[GW,YM],[GW,GH],[0,GH]]],
+  '6': [[[GW,0],[0,0],[0,GH],[GW,GH],[GW,YM],[0,YM]]],
+  '7': [[[0,0],[GW,0],[GW,GH]]],
+  '8': [RING, [[0,YM],[GW,YM]]],
+  '9': [[[0,YM],[0,0],[GW,0],[GW,GH],[0,GH]], [[0,YM],[GW,YM]]]
+};
+function digitPath(ch){
+  var g = GLYPH[ch] || GLYPH['0'], out = [];
+  g.forEach(function(item){
+    if(typeof item === 'string'){ out.push(item); return; }
+    var list = (typeof item[0][0] === 'number') ? [item] : item;
+    list.forEach(function(pts){
+      var line = 'M' + pts[0][0] + ',' + pts[0][1];
+      for(var j=1;j<pts.length;j++) line += ' L' + pts[j][0] + ',' + pts[j][1];
+      out.push(line);
+    });
+  });
+  return out.join(' ');
+}
+var DIGIT_NODES = Array.prototype.slice.call(document.querySelectorAll('#speed .digit path'));
+
+function centre(x){ return 202.9 - 0.5265 * (x - 277); }
+var FUEL_COUNT=7, FUEL_LIT=-1, FUEL_NODES=[], TEMP_NODES=[];
+function buildCells(){
+  var i, g=$('fuelCells');
+  while(g.firstChild) g.removeChild(g.firstChild);
+  FUEL_NODES=[];
+  for(i=0;i<FUEL_COUNT;i++){
+    var a=277+i*27, b=a+24;
+    FUEL_NODES.push(mk('polygon',{points:pts([[a,centre(a)-4.6],[b,centre(b)-4.6],
+      [b,centre(b)+4.6],[a,centre(a)+4.6]]),fill:'#000',stroke:'#3A3C3E','stroke-width':1}, g));
+  }
+  var t=$('tempCells');
+  while(t.firstChild) t.removeChild(t.firstChild);
+  TEMP_NODES=[];
+  for(i=0;i<8;i++){
+    var x=642.6+i*19.6;
+    TEMP_NODES.push(mk('polygon',{points:pts([[x,145.8],[x+16,145.8],[x+10,152.4],[x-6,152.4]]),
+      fill:'#000',stroke:'#3C3A3B','stroke-width':1}, t));
+  }
+  FUEL_LIT = -1;
+}
+buildCells();
+
+var T = {};
+function text(key, str, x, y, o){
+  o = o || {};
+  var t = mk('text', {
+    x:x, y:y + (o.size||13)*0.78,
+    'font-size': o.size||13,
+    fill: o.color||'#fff',
+    'letter-spacing': (o.spacing===undefined?0:o.spacing),
+    'font-style': o.italic?'italic':'normal',
+    'text-anchor': o.anchor||'start'
+  }, $('labels'));
+  if(o.len){ t.setAttribute('textLength', o.len); t.setAttribute('lengthAdjust','spacingAndGlyphs'); }
+  t.textContent = str;
+  T[key] = t;
+  return t;
+}
+function setText(key, str){ if(T[key] && T[key].textContent !== str) T[key].textContent = str; }
+
+text('clock','20:00',35,13.4,{size:20,len:83});
+text('odo','ODO 999999 km',541,13.6,{size:19,len:225});
+text('kmh','km/h',362,96,{size:14,italic:true,len:55});
+text('avgLabel','平均时速',4,190,{size:13,color:'#fff'});
+text('avgVal','0',132,190,{size:12.5});
+text('avgUnit','km/h',165,192,{size:10.5,italic:true});
+text('tripLabel','TRIP',12,210,{size:13,color:'#000'});
+text('tripVal','9999.9 km',77,210,{size:10,color:'#000',spacing:2.2,len:88});
+text('t8','8',546,63,{size:18,color:'#FF0000',italic:true});
+text('t9','9',651,63,{size:18,color:'#FF0000',italic:true});
+text('t10','10',742,63,{size:18,color:'#FF0000',italic:true,spacing:-1.6});
+text('rpmNote','x 1000 rpm',690,128,{size:12.5,color:'#E1E0E3',italic:true,len:86});
+text('tempVal','60',647,157,{size:11,spacing:3.4});
+mk('circle',{cx:681.5,cy:163.5,r:2.6,fill:'none',stroke:'#E6E4E7','stroke-width':1.2},$('cluster'));
+text('tempC','C',687,157,{size:11});
+[['0',2.4,293],['1',42.4,293],['2',140.4,293],['3',228.4,293],
+ ['4',322.4,293],['5',395.4,256],['6',464.4,224],['7',528.4,192]]
+.forEach(function(m){ text('sc'+m[0], m[0], m[1], m[2], {size:14,color:'#68686B',italic:true,len:14}); });
+text('fw','FW 2.4Bar 30°C',372,360,{size:12.5,len:171});
+text('rw','RW 2.4Bar 30°C',576,360,{size:12.5,len:168});
+
+var REF_STATE = { speed:0, rpm:0, fuel:0.571, temp:60, odo:999999, trip:9999.9,
+                  clock:'20:00', avg:0, fw:2.4, rw:2.4, fwT:30, rwT:30 };
+var state = JSON.parse(JSON.stringify(REF_STATE));
+
+function fuelLit(f){ return Math.max(0, Math.min(7, Math.round(f*7))); }
+function tempLit(c){ return Math.max(0, Math.min(8, Math.round((c-40)/5))); }
+
+function render(st){
+  var s = String(Math.max(0, Math.min(999, Math.round(st.speed))));
+  while(s.length < 3) s = '0' + s;
+  var firstSig = 0;
+  while(firstSig < 2 && s.charAt(firstSig) === '0') firstSig++;
+  for(var i=0;i<3;i++){
+    var ch = s.charAt(i);
+    if(DIGIT_NODES[i].__ch !== ch){
+      DIGIT_NODES[i].setAttribute('d', digitPath(ch));
+      DIGIT_NODES[i].__ch = ch;
+    }
+    var col = (i < firstSig) ? '#505152' : '#ffffff';
+    if(DIGIT_NODES[i].getAttribute('stroke') !== col) DIGIT_NODES[i].setAttribute('stroke', col);
+  }
+
+  var cx = 505 + Math.max(0, Math.min(13, st.rpm)) / 13 * 293;
+  $('rpmCursor').setAttribute('x', cx.toFixed(1));
+
+  var i;
+  for(i=0;i<4;i++) RED_TICKS[i].setAttribute('fill', st.rpm >= (i+1)*2.5 ? 'var(--tick)' : '#1c1e20');
+  for(i=0;i<3;i++) RED_TICKS[4+i].setAttribute('fill', st.rpm >= 10 + i ? 'var(--tick)' : '#1c1e20');
+
+  var lit = fuelLit(st.fuel);
+  if(lit !== FUEL_LIT){
+    for(i=0;i<FUEL_COUNT;i++){
+      if(i < lit){ FUEL_NODES[i].setAttribute('fill','#fff'); FUEL_NODES[i].setAttribute('stroke','none'); }
+      else { FUEL_NODES[i].setAttribute('fill','#000'); FUEL_NODES[i].setAttribute('stroke','#3A3C3E'); }
+    }
+    FUEL_LIT = lit;
+  }
+
+  var hot = tempLit(st.temp);
+  for(i=0;i<8;i++){
+    var on = i >= 8 - hot;
+    if(TEMP_NODES[i].__on !== on){
+      TEMP_NODES[i].setAttribute('fill', on ? '#fff' : '#000');
+      TEMP_NODES[i].setAttribute('stroke', on ? 'none' : '#3C3A3B');
+      TEMP_NODES[i].__on = on;
+    }
+  }
+
+  setText('clock', st.clock);
+  setText('odo', 'ODO ' + String(Math.round(st.odo)).padStart(6,'0') + ' km');
+  setText('avgVal', String(Math.round(st.avg)));
+  setText('tripVal', st.trip.toFixed(1) + ' km');
+  setText('tempVal', String(Math.round(st.temp)));
+  setText('fw', 'FW ' + st.fw.toFixed(1) + 'Bar ' + st.fwT + '°C');
+  setText('rw', 'RW ' + st.rw.toFixed(1) + 'Bar ' + st.rwT + '°C');
+}
+
+var playing = false, last = 0, phase = 0, STRESS = false;
+var sliders = { speed:$('sSpeed'), rpm:$('sRpm'), fuel:$('sFuel'), temp:$('sTemp') };
+var outs = { speed:$('oSpeed'), rpm:$('oRpm'), fuel:$('oFuel'), temp:$('oTemp') };
+function syncOutputs(){
+  outs.speed.textContent = Math.round(state.speed) + ' km/h';
+  outs.rpm.textContent = (state.rpm*1000).toFixed(0) + ' rpm';
+  outs.fuel.textContent = Math.round(state.fuel*100) + ' %';
+  outs.temp.textContent = Math.round(state.temp) + ' °C';
+}
+function syncSliders(){
+  sliders.speed.value = Math.round(state.speed);
+  sliders.rpm.value = Math.round(state.rpm*10);
+  sliders.fuel.value = Math.round(state.fuel*100);
+  sliders.temp.value = Math.round(state.temp);
+  syncOutputs();
+}
+sliders.speed.oninput = function(){ state.speed = +this.value; syncOutputs(); };
+sliders.rpm.oninput   = function(){ state.rpm = this.value/10; syncOutputs(); };
+sliders.fuel.oninput  = function(){ state.fuel = this.value/100; syncOutputs(); };
+sliders.temp.oninput  = function(){ state.temp = +this.value; syncOutputs(); };
+
+$('reset').onclick = function(){
+  playing = false; $('play').classList.remove('on'); $('play').textContent = '▶ 自动骑行';
+  state = JSON.parse(JSON.stringify(REF_STATE)); syncSliders();
+};
+$('play').onclick = function(){
+  playing = !playing;
+  this.classList.toggle('on', playing);
+  this.textContent = playing ? '⏸ 暂停' : '▶ 自动骑行';
+  last = performance.now();
+};
+$('stress').onclick = function(){
+  STRESS = !STRESS;
+  this.classList.toggle('on', STRESS);
+};
+
+var frames=0, t0=0, costSum=0, costMax=0, perfNow=0;
+function draw(){
+  var a = performance.now();
+  if(STRESS) buildCells();
+  render(state);
+  $('cluster').getBoundingClientRect();
+  var d = performance.now() - a;
+  costSum += d; if(d > costMax) costMax = d; perfNow++;
+}
+function loop(now){
+  if(playing){
+    var dt = Math.min(100, now - last) / 1000; last = now;
+    phase += dt * 0.55;
+    var v = (Math.sin(phase) * 0.5 + 0.5);
+    state.speed = 18 + v * 150 + Math.sin(phase*7)*1.6;
+    state.rpm = Math.min(13, 1.2 + v * 9.5 + Math.sin(phase*7)*0.25);
+    state.temp = 62 + v * 12;
+    state.avg = state.speed * 0.86;
+    state.trip += dt * state.speed / 3600;
+    state.odo += dt * state.speed / 3600;
+    syncSliders();
+  }
+  draw();
+  if(now - t0 > 500){
+    var fps = (frames * 1000 / Math.max(1, now - t0));
+    var cost = perfNow ? costSum / perfNow : 0;
+    $('perf').textContent = 'FPS ' + fps.toFixed(0) +
+      '   update ' + cost.toFixed(2) + 'ms' +
+      '   max ' + costMax.toFixed(2) + 'ms';
+    frames = 0; perfNow = 0; costSum = 0; costMax = 0; t0 = now;
+  }
+  frames++;
+  requestAnimationFrame(loop);
+}
+
+addEventListener('keydown', function(e){
+  var k = e.key.toLowerCase();
+  if(k === 'r'){
+    var img = $('ref');
+    if(!img.getAttribute('src')) img.setAttribute('src','../build/reference_capture/ref_yb2_800x390.png');
+    img.style.opacity = img.style.opacity === '0.55' ? '0' : '0.55';
+  }
+  if(k === ' '){ e.preventDefault(); $('play').click(); }
+});
+
+/* ?speed=145&rpm=9.5&fuel=30&temp=90 之类的深链，便于截图验证某个状态 */
+(function(){
+  var q = location.search.replace(/^\?/,'').split('&'), i, kv;
+  for(i=0;i<q.length;i++){
+    kv = q[i].split('=');
+    if(kv.length !== 2) continue;
+    if(kv[0] === 'speed') REF_STATE.speed = +kv[1];
+    if(kv[0] === 'rpm')   REF_STATE.rpm = +kv[1];
+    if(kv[0] === 'fuel')  REF_STATE.fuel = (+kv[1])/100;
+    if(kv[0] === 'temp')  REF_STATE.temp = +kv[1];
+  }
+  state = JSON.parse(JSON.stringify(REF_STATE));
+})();
+
+syncSliders();
+render(state);
+
+/* 同步基准：连续 200 次 render()（含一次强制布局），得到"一帧的更新成本" */
+function bench(n){
+  var keep = { speed:state.speed, rpm:state.rpm, fuel:state.fuel, temp:state.temp, odo:state.odo };
+  var t = performance.now(), i;
+  for(i=0;i<n;i++){
+    state.speed = (i*7)%200; state.rpm = (i%14); state.fuel = (i%100)/100;
+    state.temp = 40 + (i%60); state.odo = 100000 + i*13;
+    render(state);
+  }
+  $('cluster').getBoundingClientRect();
+  var ms = (performance.now() - t)/n;
+  state.speed = keep.speed; state.rpm = keep.rpm; state.fuel = keep.fuel;
+  state.temp = keep.temp; state.odo = keep.odo;
+  return ms;
+}
+var BENCH = bench(200);
+$('perf').textContent = '一帧更新 ' + BENCH.toFixed(3) + 'ms  (200 次同步基准)';
+
+t0 = performance.now();
+requestAnimationFrame(loop);
+if(location.search.indexOf('auto=1') >= 0) $('play').click();
+</script>
+</body>
+</html>
