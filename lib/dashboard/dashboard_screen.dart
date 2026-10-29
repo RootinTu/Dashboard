@@ -32,11 +32,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ..applySnapshot(
           const TelemetrySnapshot(
             speed: 0,
-            rpm: 5,
-            gear: 'N',
+            rpm: 0,
+            gear: 'T',
             coolantTempC: 60,
+            fuel: .5,
             odo: '999999 km',
-            tripA: '99999.9 km',
+            tripA: '9999.9 km',
             tcs: 3,
             abs: 1,
             frontTireBar: 2.4,
@@ -104,6 +105,7 @@ class _ReferenceTft extends StatelessWidget {
             painter: SupersportClusterPainter(
               rpm: controller.rpm.value,
               coolantTempC: controller.coolantTempC,
+              fuel: controller.fuel,
             ),
             child: Stack(
               children: [
@@ -125,27 +127,61 @@ class _ReferenceTft extends StatelessWidget {
   }
 
   Widget _clock() => Positioned(
-    left: 52,
-    top: 11,
-    child: Text(controller.clock, style: clusterText(20)),
+    left: 31,
+    top: 12,
+    child: Text(controller.clock, style: clusterText(17.9, spacing: 3.5)),
   );
 
+  // The cluster sets its numerals wider than any installed face, so each run
+  // is placed at its measured x and stretched horizontally to the ink width
+  // the photograph shows.
   Widget _odometer() => Positioned(
-    right: 50,
-    top: 11,
-    child: SizedBox(
-      width: 246,
-      height: 19,
-      child: FittedBox(
-        fit: BoxFit.fill,
-        child: Text('ODO ${controller.odo}', style: clusterText(18)),
-      ),
+    left: 0,
+    top: 12,
+    width: 800,
+    height: 26,
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 539,
+          top: 0,
+          child: Transform(
+            alignment: Alignment.centerLeft,
+            transform: Matrix4.diagonal3Values(1.2, 1, 1),
+            child: Text('ODO', style: clusterText(16.4, spacing: -0.15)),
+          ),
+        ),
+        Positioned(
+          left: 623,
+          top: 3,
+          child: Semantics(
+            label: controller.odo,
+            child: CustomPaint(
+              key: const Key('odo-value'),
+              size: const Size(108, 14),
+              painter: ReferenceOdoPainter(
+                value: controller.odo.split(' ').first,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 737,
+          top: 1,
+          child: Transform(
+            alignment: Alignment.topLeft,
+            transform: Matrix4.diagonal3Values(0.79, 1, 1),
+            child: Text('km', style: clusterText(19, spacing: 1.2)),
+          ),
+        ),
+      ],
     ),
   );
 
   Widget _speed(int speed) => Positioned(
-    left: 28,
-    top: 101,
+    left: 30,
+    top: 96,
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -153,7 +189,7 @@ class _ReferenceTft extends StatelessWidget {
           label: '${speed.toString().padLeft(3, '0')} km/h',
           child: CustomPaint(
             key: const Key('speed-value'),
-            size: const Size(294, 64),
+            size: const Size(293, 90),
             painter: ReferenceSpeedPainter(
               speed: speed,
               warning: speed >= TelemetryController.maxSpeedKph,
@@ -161,85 +197,160 @@ class _ReferenceTft extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.only(left: 38, top: 3),
-          child: Text('km/h', style: clusterText(14, italic: true, spacing: 2)),
+          padding: const EdgeInsets.only(left: 38),
+          child: Transform(
+            alignment: Alignment.centerLeft,
+            transform: Matrix4.identity()
+              ..translate(0.0, -1.0)
+              ..scale(0.9, 1.0, 1.0),
+            child: Text(
+              'km/h',
+              style: clusterText(17.5, italic: true, spacing: 2),
+            ),
+          ),
         ),
       ],
     ),
   );
 
   Widget _averageSpeed() => Positioned(
-    left: 9,
-    top: 197,
-    width: 177,
-    child: Row(
-      children: [
-        Text('平均时速', style: chineseClusterText(12)),
-        const Spacer(),
-        Text('125', style: clusterText(12)),
-        const SizedBox(width: 11),
-        Text('km/h', style: clusterText(8)),
-      ],
+    left: 4,
+    top: 187,
+    child: SizedBox(
+      width: 200,
+      height: 20,
+      child: Stack(
+        children: [
+          Positioned(
+            left: -1,
+            top: 3,
+            child: Transform(
+              alignment: Alignment.topLeft,
+              transform: Matrix4.diagonal3Values(1, 0.79, 1),
+              child: const Text('平均时速', style: TextStyle(
+                fontFamily: 'NotoSansSC',
+                color: Colors.white,
+                fontWeight: FontWeight.w400,
+                height: 1,
+                fontSize: 14.5,
+              )),
+            ),
+          ),
+          Positioned(
+            left: 126,
+            top: 2,
+            child: Text(
+              '${controller.averageSpeedKph.round()}',
+              style: clusterText(12.5),
+            ),
+          ),
+          Positioned(
+            left: 143,
+            top: 4,
+            child: Text('km/h', style: clusterText(10.5, italic: true)),
+          ),
+        ],
+      ),
     ),
   );
 
   Widget _trip() => Positioned(
-    left: 9,
-    top: 213,
+    left: 0,
+    top: 209,
+    child: SizedBox(
+      width: 210,
+      height: 15,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // The photograph sets the word tall and narrow, so the run is laid
+          // out at full size and squeezed horizontally.
+          Positioned(
+            left: 8,
+            top: 2.5,
+            child: Transform(
+              alignment: Alignment.centerLeft,
+              transform: Matrix4.diagonal3Values(.62, .8, 1),
+              child: Text('TRIP', style: clusterText(13, color: Colors.black)),
+            ),
+          ),
+          Positioned(
+            left: 76,
+            top: 2,
+            child: Text(
+              controller.tripA,
+              style: clusterText(10, color: Colors.black, spacing: 2.2),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  // Michroma has no degree sign, so the marker is a drawn ring: a text
+  // fallback would sit on the baseline and read as a lowercase o.
+  Widget _temperature() => Positioned(
+    left: 647,
+    top: 163,
     child: Row(
       children: [
-        Text('TRIP', style: clusterText(11, color: Colors.black)),
-        const SizedBox(width: 27),
-        Text(controller.tripA, style: clusterText(11, color: Colors.black)),
+        Text(
+          '${controller.coolantTempC.round()}',
+          style: clusterText(9.8, spacing: 3.4),
+        ),
+        const SizedBox(width: 4.4),
+        Transform.translate(
+          offset: const Offset(0, -3.2),
+          child: Container(
+            width: 5.2,
+            height: 5.2,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFFE6E4E7), width: 1.2),
+            ),
+          ),
+        ),
+        const SizedBox(width: 2.6),
+        Text('C', style: clusterText(9.8)),
       ],
     ),
   );
 
-  Widget _temperature() => Positioned(
-    right: 105,
-    top: 167,
-    width: 48,
-    child: Align(
-      alignment: Alignment.centerRight,
-      child: Text(
-        '${controller.coolantTempC.round()}°C',
-        style: clusterText(10),
-      ),
-    ),
-  );
-
   Widget _gear() => Positioned(
-    right: 12,
-    top: 193,
-    width: 111,
-    height: 92,
+    left: 705,
+    top: 233,
+    width: 74,
+    height: 66,
     child: Container(
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: clusterGreen,
-        borderRadius: BorderRadius.circular(4),
+        color: const Color(0xFF16191D),
+        border: Border.all(color: const Color(0xFF9C9A9D), width: 1.6),
+        borderRadius: BorderRadius.circular(7),
       ),
       child: Semantics(
         key: const Key('gear-value'),
         label: controller.gear.value,
-        child: controller.gear.value == 'N'
-            ? const CustomPaint(
-                size: Size(94, 78),
-                painter: ReferenceNeutralPainter(),
-              )
-            : Text(
-                controller.gear.value,
-                style: clusterText(78, color: Colors.black, spacing: -4),
-              ),
+        child: Transform(
+          alignment: Alignment.center,
+          transform: Matrix4.diagonal3Values(1, 0.878, 1),
+          child: Text(
+            controller.gear.value,
+            style: clusterText(62, spacing: -1).copyWith(
+              fontFamily: 'Orbitron',
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ),
       ),
     ),
   );
 
   Widget _gearTouchLayer() => Positioned(
-    right: 12,
-    top: 193,
-    width: 111,
-    height: 92,
+    left: 705,
+    top: 233,
+    width: 74,
+    height: 66,
     child: Listener(
       key: const Key('throttle-hit-target'),
       behavior: HitTestBehavior.opaque,
@@ -259,66 +370,71 @@ class _ReferenceTft extends StatelessWidget {
   Widget _bottomReadouts() => Positioned(
     left: 0,
     right: 0,
-    top: 353,
-    height: 34,
+    top: 360,
+    height: 18,
     child: Stack(
+      clipBehavior: Clip.none,
       children: [
-        _statusColumn(120, 22, 'P', '3'),
-        _statusColumn(171, 32, 'EB', '3'),
-        _statusColumn(222, 55, 'TCS', '${controller.tcs}'),
-        _statusColumn(287, 110, 'ABS', controller.abs > 0 ? 'ON ROAD' : 'OFF'),
-        Positioned(
-          left: 470,
-          top: 0,
-          width: 180,
-          height: 34,
-          child: _tireColumn(),
-        ),
+        _tireBlock(0, 'FW', controller.frontTireBar),
+        _tireBlock(205, 'RW', controller.rearTireBar),
       ],
     ),
   );
 
-  Widget _statusColumn(double left, double width, String title, String value) =>
-      Positioned(
-        left: left,
-        top: 0,
-        width: width,
-        height: 34,
-        child: Column(
-          children: [
-            Text(title, style: clusterText(14)),
-            const SizedBox(height: 5),
-            FittedBox(child: Text(value, style: clusterText(14))),
-          ],
-        ),
-      );
+  Widget _tireRun(
+    String text,
+    double left,
+    double top,
+    double size, {
+    double sx = 1,
+    double spacing = 0,
+    double bold = 0,
+  }) => Positioned(
+    left: left,
+    top: top,
+    child: Transform(
+      alignment: Alignment.centerLeft,
+      transform: Matrix4.diagonal3Values(sx, 1, 1),
+      child: Text(
+        text,
+        style: bold <= 0
+            ? clusterText(size, spacing: spacing)
+            : clusterText(size, spacing: spacing).copyWith(
+                shadows: [
+                  Shadow(
+                    color: const Color(0xFFE8E6E9),
+                    offset: Offset(bold, 0),
+                    blurRadius: 0.4,
+                  ),
+                ],
+              ),
+      ),
+    ),
+  );
 
-  Widget _tireColumn() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _tireBlock(double dx, String axle, double bar) => Stack(
+    clipBehavior: Clip.none,
     children: [
-      SizedBox(
-        height: 13,
-        child: FittedBox(
-          fit: BoxFit.fill,
-          child: Text(
-            'FW  ${controller.frontTireBar.toStringAsFixed(1)}Bar 30°C',
-            style: clusterText(14),
+      _tireRun(axle, 370 + dx, 0.5, 12.9, sx: 1.17, spacing: 1.7),
+      _tireRun(bar.toStringAsFixed(1), 422 + dx, 0.5, 12.9, sx: 1.39),
+      _tireRun('Bar', 445 + dx, 3.2, 9.7, sx: 1.57, spacing: 1.6),
+      _tireRun('30', 496 + dx, 0.5, 12.9, sx: 1.39),
+      Positioned(
+        left: 529.5 + dx,
+        top: 4,
+        child: Container(
+          width: 4.4,
+          height: 4.4,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFFE8E6E9), width: 1),
           ),
         ),
       ),
-      const SizedBox(height: 6),
-      SizedBox(
-        height: 13,
-        child: FittedBox(
-          fit: BoxFit.fill,
-          child: Text(
-            'RW  ${controller.rearTireBar.toStringAsFixed(1)}Bar 30°C',
-            style: clusterText(14),
-          ),
-        ),
-      ),
+      _tireRun('C', 534 + dx, 4.8, 10.1, spacing: 0),
     ],
   );
+
 }
 
 TextStyle clusterText(

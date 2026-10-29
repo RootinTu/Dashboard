@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -33,8 +34,12 @@ class ApexDashApp extends StatelessWidget {
         ),
         fontFamily: 'Orbitron',
       ),
+      // The splash relies on video_player, whose web implementation cannot
+      // autoplay reliably and leaves the cluster hidden behind a black frame.
       home:
-          showBootAnimation && !const bool.fromEnvironment('REFERENCE_PREVIEW')
+          showBootAnimation &&
+              !kIsWeb &&
+              !const bool.fromEnvironment('REFERENCE_PREVIEW')
           ? const BootVideoScreen()
           : const DashboardScreen(),
     );

@@ -82,6 +82,10 @@ class TelemetryController extends ChangeNotifier {
   String tripA = '456.7 km';
   String range = '256 km';
 
+  /// Mean speed over the current trip. The simulator does not accumulate
+  /// distance, so it stays at zero the way the reference cluster reads.
+  double averageSpeedKph = 0;
+
   String mode = 'SPORT';
   int tcs = 2;
   int abs = 1;

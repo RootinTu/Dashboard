@@ -37,8 +37,8 @@ void main() {
       expect(cluster.center.dx, closeTo(viewport.width / 2, .001));
       expect(cluster.center.dy, closeTo(viewport.height / 2, .001));
       final speed = tester.getRect(find.byKey(const Key('speed-value')));
-      expect(speed.width, closeTo(294 * expectedScale, .001));
-      expect(speed.height, closeTo(64 * expectedScale, .001));
+      expect(speed.width, closeTo(293 * expectedScale, .001));
+      expect(speed.height, closeTo(90 * expectedScale, .001));
       final tripContext = tester.element(find.text('TRIP'));
       expect(MediaQuery.textScalerOf(tripContext).scale(14), 14);
       expect(tester.takeException(), isNull);
@@ -56,9 +56,14 @@ void main() {
     await tester.pumpWidget(
       const MaterialApp(home: DashboardScreen(referencePreview: true)),
     );
-    expect(find.text('ODO 999999 km'), findsOneWidget);
-    expect(find.text('99999.9 km'), findsOneWidget);
-    expect(find.text('60°C'), findsOneWidget);
+    // The odometer is composed from separate runs so each can be placed and
+    // stretched to the photograph's ink width.
+    expect(find.text('ODO'), findsOneWidget);
+    expect(find.byKey(const Key('odo-value')), findsOneWidget);
+    expect(find.text('km'), findsOneWidget);
+    expect(find.text('9999.9 km'), findsOneWidget);
+    expect(find.text('60'), findsOneWidget);
+    expect(find.text('C'), findsNWidgets(3));
     final paint = tester.widget<CustomPaint>(
       find.byKey(const Key('speed-value')),
     );
@@ -84,14 +89,15 @@ void main() {
     expect(find.byKey(const Key('tft-cluster')), findsOneWidget);
     expect(find.byKey(const Key('speed-value')), findsOneWidget);
     expect(find.byKey(const Key('gear-value')), findsOneWidget);
-    expect(find.text('ABS'), findsOneWidget);
-    expect(find.text('TCS'), findsOneWidget);
+    expect(find.text('FW'), findsOneWidget);
+    expect(find.text('RW'), findsOneWidget);
     expect(find.textContaining('ODO'), findsOneWidget);
     expect(find.text('TRIP'), findsOneWidget);
     final averageSpeedLabel = tester.widget<Text>(find.text('平均时速'));
     expect(averageSpeedLabel.style?.fontFamily, 'NotoSansSC');
-    expect(find.text('ON ROAD'), findsOneWidget);
-    expect(find.text('42\u00B0C'), findsOneWidget);
+    expect(find.text('N'), findsOneWidget);
+    expect(find.text('42'), findsOneWidget);
+    expect(find.text('C'), findsNWidgets(3));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

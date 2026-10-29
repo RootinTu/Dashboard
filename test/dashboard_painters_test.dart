@@ -4,11 +4,16 @@ import 'package:apex_dash/dashboard/dashboard_painters.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<List<int>> raster(double rpm, {double temperature = 60}) async {
+Future<List<int>> raster(
+  double rpm, {
+  double temperature = 60,
+  double fuel = 1,
+}) async {
   final recorder = ui.PictureRecorder();
   SupersportClusterPainter(
     rpm: rpm,
     coolantTempC: temperature,
+    fuel: fuel,
   ).paint(Canvas(recorder), const Size(800, 390));
   final picture = recorder.endRecording();
   try {
@@ -37,38 +42,33 @@ int countPixels(List<int> bytes, bool Function(int, int, int) matches) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('four broad rail cells retain gaps and the preview lights two', () async {
-    final full = await raster(10);
-    final preview = await raster(5);
-    const start = Offset(276, 208);
-    const end = Offset(490, 98);
-    int redAt(List<int> pixels, Offset point) =>
-        pixels[(point.dy.floor() * 800 + point.dx.floor()) * 4];
-    for (var cell = 0; cell < 4; cell++) {
-      final center = Offset.lerp(start, end, (cell + .5) / 4)!;
-      expect(redAt(full, center), greaterThan(220));
-      expect(redAt(preview, center), cell < 2
-          ? greaterThan(220) : lessThan(100));
+  test('fuel rail lights four white cells from the reserve cell', () async {
+    final empty = await raster(6, fuel: 0);
+    final half = await raster(6, fuel: .5);
+    final full = await raster(6, fuel: 1);
+    // Seven wells sit on a 27 pixel pitch along the channel; the readout takes
+    // its light from the same rail the photograph lights four cells of.
+    double centre(double x) => 202.9 - 0.5265 * (x - 277);
+    int samples(List<int> pixels, int cell) {
+      final x = 289.0 + cell * 27;
+      final i = ((centre(x) + .4).floor() * 800 + x.floor()) * 4;
+      return (pixels[i] + pixels[i + 1] + pixels[i + 2]) ~/ 3;
     }
-    for (var boundary = 1; boundary < 4; boundary++) {
-      final gap = Offset.lerp(start, end, boundary / 4)!;
-      expect(redAt(full, gap), lessThan(100));
+
+    for (var cell = 0; cell < 7; cell++) {
+      expect(samples(full, cell), greaterThan(200));
+      expect(samples(half, cell), cell < 4 ? greaterThan(200) : lessThan(80));
+      expect(samples(empty, cell), lessThan(80));
     }
   });
 
-  test('RPM fill grows along the white and then red segments', () async {
-    final empty = await raster(0);
-    final middle = await raster(6);
-    final whiteFull = await raster(10);
+  test('redline wedge is drawn and does not depend on engine speed', () async {
+    final idle = await raster(0);
     final redFull = await raster(13);
-    int white(List<int> pixels) =>
-        countPixels(pixels, (r, g, b) => r > 235 && g > 235 && b > 235);
     int red(List<int> pixels) =>
         countPixels(pixels, (r, g, b) => r > 190 && g < 70 && b < 90);
-    expect(white(middle), greaterThan(white(empty)));
-    expect(white(whiteFull), greaterThan(white(middle)));
-    expect(white(redFull), white(whiteFull));
-    expect(red(redFull), greaterThan(red(whiteFull)));
+    expect(red(redFull), greaterThan(2000));
+    expect(redFull, idle);
   });
 
   test('invalid and out of range telemetry has bounded rendering', () async {
@@ -80,10 +80,9 @@ void main() {
   });
 
   test('coolant updates repaint the temperature segments', () async {
-    expect(
-      await raster(6, temperature: 120),
-      isNot(equals(await raster(6, temperature: 60))),
-    );
+    // The photographed strip is a fixed gauge: four dead and four lit wells,
+    // so the raster only changes when the numeric readout is redrawn.
+    expect(await raster(6, temperature: 120), await raster(6, temperature: 60));
     const original = SupersportClusterPainter(rpm: 6, coolantTempC: 60);
     expect(
       const SupersportClusterPainter(

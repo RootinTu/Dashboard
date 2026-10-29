@@ -48,7 +48,9 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byKey(captureKey)), const Size(800, 480));
-      expect(find.text('60°C'), findsOneWidget);
+      expect(find.text('60'), findsOneWidget);
+      // One degree mark in the temperature block, one in each tire readout.
+      expect(find.text('C'), findsNWidgets(3));
 
       final boundary = tester.renderObject<RenderRepaintBoundary>(
         find.byKey(captureKey),
