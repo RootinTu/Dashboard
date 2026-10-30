@@ -21,8 +21,6 @@ class TencentLocationChannel(
     private var started = false
 
     init {
-        TencentLocationManager.setUserAgreePrivacy(true)
-        locationManager = TencentLocationManager.getInstance(appContext)
         channel.setMethodCallHandler(this)
     }
 
@@ -39,7 +37,18 @@ class TencentLocationChannel(
 
     private fun start(): Boolean {
         if (started) return true
-        val manager = locationManager ?: return false
+        // Keep an optional SDK out of Activity startup. Load it only when the
+        // Dart telemetry source actually requests location.
+        val manager = locationManager ?: try {
+            TencentLocationManager.setUserAgreePrivacy(true)
+            TencentLocationManager.getInstance(appContext).also { locationManager = it }
+        } catch (error: RuntimeException) {
+            Log.e(TAG, "Tencent location initialization failed", error)
+            return false
+        } catch (error: LinkageError) {
+            Log.e(TAG, "Tencent location native library unavailable", error)
+            return false
+        }
         val request = TencentLocationRequest.create().apply {
             interval = 3000
             requestLevel = TencentLocationRequest.REQUEST_LEVEL_ADMIN_AREA

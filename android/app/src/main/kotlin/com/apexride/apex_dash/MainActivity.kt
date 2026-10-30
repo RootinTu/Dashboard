@@ -1,19 +1,16 @@
 package com.apexride.apex_dash
 
-import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
-import com.tencent.map.geolocation.TencentLocationManager
 
 class MainActivity : FlutterActivity() {
     private var locationChannel: TencentLocationChannel? = null
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        TencentLocationManager.setUserAgreePrivacy(true)
-        super.onCreate(savedInstanceState)
-    }
-
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        // The fixed drawing needs no device, media, location, or JNI plugins.
+        // This must happen before super registers the generated plugin list.
+        if (BuildConfig.REFERENCE_PREVIEW) return
+
         super.configureFlutterEngine(flutterEngine)
         locationChannel = TencentLocationChannel(
             context = applicationContext,

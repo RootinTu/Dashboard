@@ -14,10 +14,10 @@ Future<List<int>> raster(
     rpm: rpm,
     coolantTempC: temperature,
     fuel: fuel,
-  ).paint(Canvas(recorder), const Size(800, 390));
+  ).paint(Canvas(recorder), const Size(956, 540));
   final picture = recorder.endRecording();
   try {
-    final image = await picture.toImage(800, 390);
+    final image = await picture.toImage(956, 540);
     try {
       final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
       return data!.buffer
@@ -46,16 +46,16 @@ void main() {
     final empty = await raster(6, fuel: 0);
     final half = await raster(6, fuel: .5);
     final full = await raster(6, fuel: 1);
-    // Seven wells sit on a 27 pixel pitch along the channel; the readout takes
-    // its light from the same rail the photograph lights four cells of.
-    double centre(double x) => 202.9 - 0.5265 * (x - 277);
+    // Sample every well, including the extended eighth cell at the elbow.
+    const xs = [345.0, 377.0, 408.0, 439.0, 470.0, 502.0, 533.0, 568.0];
     int samples(List<int> pixels, int cell) {
-      final x = 289.0 + cell * 27;
-      final i = ((centre(x) + .4).floor() * 800 + x.floor()) * 4;
+      final x = xs[cell];
+      final y = 273 - (x - 330) * (155 / 253) + 4.5;
+      final i = (y.floor() * 956 + x.floor()) * 4;
       return (pixels[i] + pixels[i + 1] + pixels[i + 2]) ~/ 3;
     }
 
-    for (var cell = 0; cell < 7; cell++) {
+    for (var cell = 0; cell < 8; cell++) {
       expect(samples(full, cell), greaterThan(200));
       expect(samples(half, cell), cell < 4 ? greaterThan(200) : lessThan(80));
       expect(samples(empty, cell), lessThan(80));

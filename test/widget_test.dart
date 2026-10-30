@@ -1,6 +1,6 @@
 import 'package:apex_dash/main.dart';
 import 'package:apex_dash/dashboard/dashboard_screen.dart';
-import 'package:apex_dash/dashboard/reference_digits.dart';
+import 'package:apex_dash/dashboard/site_speed_painter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -29,16 +29,16 @@ void main() {
         ),
       );
       final cluster = tester.getRect(find.byKey(const Key('tft-cluster')));
-      final expectedScale = viewport.width / 800 < viewport.height / 480
-          ? viewport.width / 800
-          : viewport.height / 480;
-      expect(cluster.width, closeTo(800 * expectedScale, .001));
-      expect(cluster.height, closeTo(480 * expectedScale, .001));
+      final expectedScale = viewport.width / 956 < viewport.height / 540
+          ? viewport.width / 956
+          : viewport.height / 540;
+      expect(cluster.width, closeTo(956 * expectedScale, .001));
+      expect(cluster.height, closeTo(540 * expectedScale, .001));
       expect(cluster.center.dx, closeTo(viewport.width / 2, .001));
       expect(cluster.center.dy, closeTo(viewport.height / 2, .001));
       final speed = tester.getRect(find.byKey(const Key('speed-value')));
-      expect(speed.width, closeTo(293 * expectedScale, .001));
-      expect(speed.height, closeTo(90 * expectedScale, .001));
+      expect(speed.width, closeTo(360 * expectedScale, .001));
+      expect(speed.height, closeTo(96 * expectedScale, .001));
       final tripContext = tester.element(find.text('TRIP'));
       expect(MediaQuery.textScalerOf(tripContext).scale(14), 14);
       expect(tester.takeException(), isNull);
@@ -63,11 +63,11 @@ void main() {
     expect(find.text('km'), findsOneWidget);
     expect(find.text('9999.9 km'), findsOneWidget);
     expect(find.text('60'), findsOneWidget);
-    expect(find.text('C'), findsNWidgets(3));
+    expect(find.text('°C'), findsNWidgets(3));
     final paint = tester.widget<CustomPaint>(
       find.byKey(const Key('speed-value')),
     );
-    expect((paint.painter! as ReferenceSpeedPainter).speed, 0);
+    expect((paint.painter! as SiteSpeedPainter).speed, 0);
     await tester.pump(const Duration(seconds: 30));
     expect(
       tester.widget<CustomPaint>(find.byKey(const Key('speed-value'))).painter,
@@ -93,15 +93,17 @@ void main() {
     expect(find.text('RW'), findsOneWidget);
     expect(find.textContaining('ODO'), findsOneWidget);
     expect(find.text('TRIP'), findsOneWidget);
-    final averageSpeedLabel = tester.widget<Text>(find.text('平均时速'));
+    final averageSpeedLabel = tester.widget<Text>(find.text('平均车速'));
     expect(averageSpeedLabel.style?.fontFamily, 'NotoSansSC');
     expect(find.text('N'), findsOneWidget);
     expect(find.text('42'), findsOneWidget);
-    expect(find.text('C'), findsNWidgets(3));
+    expect(find.text('°C'), findsNWidgets(3));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('fills the RK3566 five inch display', (tester) async {
+  testWidgets('preserves web aspect ratio on the RK3566 five inch display', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(800, 480);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -111,7 +113,10 @@ void main() {
     await tester.pump();
 
     final clusterRect = tester.getRect(find.byKey(const Key('tft-cluster')));
-    expect(clusterRect, Offset.zero & const Size(800, 480));
+    expect(clusterRect.width, 800);
+    expect(clusterRect.height, closeTo(800 * 540 / 956, .001));
+    expect(clusterRect.center.dx, closeTo(400, .001));
+    expect(clusterRect.center.dy, closeTo(240, .001));
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -132,7 +137,7 @@ void main() {
     final speed = tester.widget<CustomPaint>(
       find.byKey(const Key('speed-value')),
     );
-    final painter = speed.painter! as ReferenceSpeedPainter;
+    final painter = speed.painter! as SiteSpeedPainter;
     expect(painter.speed, 145);
     expect(painter.warning, isTrue);
 
@@ -176,8 +181,8 @@ void main() {
     final speed = tester.widget<CustomPaint>(
       find.byKey(const Key('speed-value')),
     );
-    expect((speed.painter! as ReferenceSpeedPainter).speed, 0);
-    expect((speed.painter! as ReferenceSpeedPainter).warning, isFalse);
+    expect((speed.painter! as SiteSpeedPainter).speed, 0);
+    expect((speed.painter! as SiteSpeedPainter).warning, isFalse);
     expect(
       find.byWidgetPredicate(
         (widget) =>
