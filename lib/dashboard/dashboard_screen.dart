@@ -7,6 +7,7 @@ import 'mqtt_telemetry_source.dart';
 import 'telemetry_controller.dart';
 import 'telemetry_snapshot.dart';
 import 'site_speed_painter.dart';
+import 'warning_icons_painter.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -74,7 +75,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // surrounding FittedBox scales both together, including on devices
           // whose system accessibility setting requests larger text.
           builder: (context, _) => MediaQuery.withNoTextScaling(
-            child: _ReferenceTft(controller: controller),
+            child: _ReferenceTft(
+              controller: controller,
+              referencePreview: widget.referencePreview,
+            ),
           ),
         ),
       ),
@@ -84,9 +88,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
 /// A single coordinate system keeps the paths, text, and touch areas together.
 class _ReferenceTft extends StatelessWidget {
-  const _ReferenceTft({required this.controller});
+  const _ReferenceTft({
+    required this.controller,
+    required this.referencePreview,
+  });
 
   final TelemetryController controller;
+  final bool referencePreview;
 
   @override
   Widget build(BuildContext context) {
@@ -108,6 +116,7 @@ class _ReferenceTft extends StatelessWidget {
           clipBehavior: Clip.none,
           children: [
             _label(controller.clock, 40, 42, 29, width: 103),
+            if (!referencePreview) ClusterWarningBar(controller: controller),
             _label('ODO', 644, 42, 29, width: 70),
             _label(
               controller.odo.split(' ').first,
@@ -119,8 +128,8 @@ class _ReferenceTft extends StatelessWidget {
             ),
             _label('km', 878, 42, 22, width: 29),
             Positioned(
-              left: 18,
-              top: 134,
+              left: 30,
+              top: 131,
               width: 360,
               height: 96,
               child: Semantics(
@@ -168,20 +177,23 @@ class _ReferenceTft extends StatelessWidget {
               color: const Color(0xFF090909),
             ),
             for (final mark in const [
-              ('8', 651.0),
-              ('9', 777.0),
-              ('10', 883.0),
+              (8, '8', 651.0),
+              (9, '9', 777.0),
+              (10, '10', 880.0),
             ])
               _label(
-                mark.$1,
                 mark.$2,
-                108,
-                27,
-                width: mark.$1.length * 16.0,
+                mark.$3,
+                104,
+                24,
+                width: mark.$2.length * 19.0,
+                scaleY: 0.78,
                 italic: true,
-                color: const Color(0xFFF00B18),
+                color: controller.rpm.value >= mark.$1
+                    ? const Color(0xFFFF4550)
+                    : const Color(0xFFF00B18),
               ),
-            _label('x 1000 rpm', 821, 194, 17, width: 85, italic: true),
+            _label('x 1000 rpm', 826, 190, 17, width: 98, italic: true),
             _label(
               '${controller.coolantTempC.round()}',
               773,
@@ -191,23 +203,26 @@ class _ReferenceTft extends StatelessWidget {
             ),
             _label('°C', 806, 240, 19, width: 20, font: 'NotoSansSC'),
             for (final mark in const [
-              ('0', 3.0, 427.0),
-              ('1', 64.0, 427.0),
-              ('2', 169.0, 427.0),
-              ('3', 275.0, 427.0),
-              ('4', 383.0, 427.0),
-              ('5', 473.0, 377.0),
-              ('6', 552.0, 327.0),
-              ('7', 632.0, 279.0),
+              (0, '0', 3.0, 422.0),
+              (1, '1', 64.0, 422.0),
+              (2, '2', 169.0, 422.0),
+              (3, '3', 275.0, 422.0),
+              (4, '4', 383.0, 422.0),
+              (5, '5', 473.0, 373.0),
+              (6, '6', 552.0, 323.0),
+              (7, '7', 632.0, 275.0),
             ])
               _label(
-                mark.$1,
                 mark.$2,
                 mark.$3,
-                27,
-                width: 16,
+                mark.$4,
+                23,
+                width: 19,
+                scaleY: 0.78,
                 italic: true,
-                color: mark.$1 == '0' ? Colors.white : const Color(0xFF777779),
+                color: mark.$1 <= controller.rpm.value
+                    ? Colors.white
+                    : const Color(0xFF777779),
               ),
             Positioned(
               left: 841,
@@ -245,9 +260,8 @@ class _ReferenceTft extends StatelessWidget {
                 onPointerCancel: (_) => controller.setThrottlePressed(false),
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
-                  onLongPressStart: (_) => controller.requestUpshift(),
-                  onLongPressEnd: (_) => controller.cancelUpshift(),
-                  onLongPressCancel: controller.cancelUpshift,
+                  onTap: controller.toggleDriveMode,
+                  onLongPress: () {},
                 ),
               ),
             ),
@@ -277,6 +291,7 @@ class _ReferenceTft extends StatelessWidget {
     double baseline,
     double size, {
     required double width,
+    double scaleY = 1.0,
     Color color = const Color(0xFFF1F1F1),
     String font = 'Michroma',
     bool italic = false,
@@ -297,7 +312,8 @@ class _ReferenceTft extends StatelessWidget {
     )..layout();
     final top =
         baseline -
-        metrics.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+        metrics.computeDistanceToActualBaseline(TextBaseline.alphabetic) *
+            scaleY;
     final sx = metrics.width > 0 ? width / metrics.width : 1.0;
     metrics.dispose();
     return Positioned(
@@ -305,7 +321,7 @@ class _ReferenceTft extends StatelessWidget {
       top: top,
       child: Transform(
         alignment: Alignment.topLeft,
-        transform: Matrix4.diagonal3Values(sx, 1, 1),
+        transform: Matrix4.diagonal3Values(sx, scaleY, 1),
         child: Text(
           value,
           key: key,

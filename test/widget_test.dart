@@ -1,6 +1,8 @@
 import 'package:apex_dash/main.dart';
+import 'package:apex_dash/dashboard/dashboard_painters.dart';
 import 'package:apex_dash/dashboard/dashboard_screen.dart';
 import 'package:apex_dash/dashboard/site_speed_painter.dart';
+import 'package:apex_dash/dashboard/warning_icons_painter.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -95,7 +97,7 @@ void main() {
     expect(find.text('TRIP'), findsOneWidget);
     final averageSpeedLabel = tester.widget<Text>(find.text('平均车速'));
     expect(averageSpeedLabel.style?.fontFamily, 'NotoSansSC');
-    expect(find.text('N'), findsOneWidget);
+    expect(find.text('T'), findsOneWidget);
     expect(find.text('42'), findsOneWidget);
     expect(find.text('°C'), findsNWidgets(3));
     await tester.pumpWidget(const SizedBox.shrink());
@@ -167,7 +169,7 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('initial speed uses traced digits and an accessible label', (
+  testWidgets('initial speed uses racing digits and an accessible label', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(1280, 720);
@@ -192,4 +194,134 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('live mode idles at zero rpm and renders 368G warning bar', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const ApexDashApp(showBootAnimation: false));
+    await tester.pump();
+
+    final clusterPaint = tester.widget<CustomPaint>(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is SupersportClusterPainter,
+      ),
+    );
+    expect((clusterPaint.painter! as SupersportClusterPainter).rpm, 0);
+    expect(find.byType(ClusterWarningBar), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(home: DashboardScreen(referencePreview: true)),
+    );
+    await tester.pump();
+    expect(find.byType(ClusterWarningBar), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('scale labels 0 to 7 light up white progressively with rpm', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(const ApexDashApp(showBootAnimation: false));
+    await tester.pump();
+
+    Color labelColor(String digit) {
+      final text = tester.widget<Text>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is Text &&
+              w.data == digit &&
+              w.style?.fontSize == 23 &&
+              w.style?.fontStyle == FontStyle.italic,
+        ),
+      );
+      return text.style!.color!;
+    }
+
+    expect(labelColor('0'), Colors.white);
+    for (var i = 1; i <= 7; i++) {
+      expect(labelColor('$i'), const Color(0xFF777779));
+    }
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('throttle-hit-target'))),
+    );
+    double currentRpm = 0;
+    for (var step = 0; step < 80; step++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      final clusterPaint = tester.widget<CustomPaint>(
+        find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is SupersportClusterPainter,
+        ),
+      );
+      currentRpm = (clusterPaint.painter! as SupersportClusterPainter).rpm;
+      if (currentRpm >= 2.0 && currentRpm < 6.0) {
+        break;
+      }
+    }
+
+    expect(currentRpm, greaterThanOrEqualTo(2.0));
+    expect(currentRpm, lessThan(6.0));
+    for (var i = 0; i <= 7; i++) {
+      expect(
+        labelColor('$i'),
+        i <= currentRpm ? Colors.white : const Color(0xFF777779),
+      );
+    }
+
+    await gesture.up();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    'CVT gear box defaults to T, toggles S on tap, and holds throttle',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const ApexDashApp(showBootAnimation: false));
+      await tester.pump();
+
+      String gearLabel() => tester
+          .widget<Semantics>(find.byKey(const Key('gear-value')))
+          .properties
+          .label!;
+
+      expect(gearLabel(), 'T');
+
+      final target = find.byKey(const Key('throttle-hit-target'));
+      await tester.tap(target);
+      await tester.pump();
+      expect(gearLabel(), 'S');
+
+      final hold = await tester.startGesture(tester.getCenter(target));
+      await tester.pump(const Duration(seconds: 2));
+      await hold.up();
+      await tester.pump();
+
+      final speedPainter =
+          tester
+                  .widget<CustomPaint>(find.byKey(const Key('speed-value')))
+                  .painter!
+              as SiteSpeedPainter;
+      expect(speedPainter.speed, greaterThan(0));
+      expect(gearLabel(), 'S');
+
+      await tester.tap(target);
+      await tester.pump();
+      expect(gearLabel(), 'T');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
 }

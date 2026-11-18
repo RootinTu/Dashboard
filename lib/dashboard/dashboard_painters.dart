@@ -20,7 +20,7 @@ class SupersportClusterPainter extends CustomPainter {
     canvas.scale(size.width / 956, size.height / 540);
     canvas.clipRect(const Rect.fromLTWH(0, 0, 956, 540));
     canvas.drawColor(Colors.black, BlendMode.src);
-    paintSiteClusterGeometry(canvas, fuel);
+    paintSiteClusterGeometry(canvas, fuel, rpm);
     canvas.restore();
   }
 

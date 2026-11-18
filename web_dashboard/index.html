@@ -13,7 +13,7 @@
 <svg viewBox="0 0 956 540" role="img" aria-labelledby="title">
 <title id="title">摩托车数字仪表盘</title>
 <defs>
- <linearGradient id="gold"><stop stop-color="#a15d00" stop-opacity="0"/><stop offset=".48" stop-color="#fa9200"/><stop offset="1" stop-color="#a15d00" stop-opacity="0"/></linearGradient>
+ <linearGradient id="gold"><stop offset=".04" stop-color="#a15d00" stop-opacity="0"/><stop offset=".25" stop-color="#d47800" stop-opacity=".5"/><stop offset=".5" stop-color="#fa9200"/><stop offset=".75" stop-color="#d47800" stop-opacity=".5"/><stop offset=".96" stop-color="#a15d00" stop-opacity="0"/></linearGradient>
  <filter id="rail-shadow" x="-10%" y="-30%" width="120%" height="160%"><feGaussianBlur stdDeviation="2"/></filter>
  <filter id="glow" x="-10%" y="-300%" width="120%" height="700%"><feGaussianBlur stdDeviation="2"/></filter>
 </defs>
@@ -24,89 +24,99 @@
 <g fill="#f5f5f5" class="digital" font-size="29" letter-spacing="-1"><text x="40" y="42" textLength="103" lengthAdjust="spacingAndGlyphs">20:00</text><text x="644" y="42" textLength="70" lengthAdjust="spacingAndGlyphs">ODO</text><text x="743" y="42" textLength="128" lengthAdjust="spacingAndGlyphs">999999</text><text x="878" y="42" font-size="22">km</text></g>
 <!-- 转速轨道 -->
 <path d="M0 314 L284 314 L330 286 L615 115 L956 115 L956 199 L705 199 L392 393 L0 393Z" fill="#11171b"/>
+<!-- 刻度条内层底部黑色阴影与外层黑槽 -->
+<path d="M0 391.65H392L704 198.65 M590 120.8H946" fill="none" stroke="#050709" stroke-width="1.7"/>
+<path d="M0 394.2H392L647 237.1" fill="none" stroke="#050506" stroke-width="3.6"/>
 <!-- 内栏由斜切矩形组成，每个红色刻度两侧各一段 -->
-<path d="M0 397H392" fill="none" stroke="#858386" stroke-width="2.5"/><path d="M392 395.75 L646 238.27 L648 239.53 L392 398.25Z" fill="#858386"/>
-<path d="M0 391 H29 L31 395 H2 Z M31 391 H62 L64 395 H33 Z" fill="#39383a"/>
-<path d="M72 391 H117 L119 395 H74 Z" fill="#39383a"/>
-<path d="M65 391h5l2 4h-5Z" fill="#e80d17"/>
-<path d="M119 391 H168 L170 395 H121 Z" fill="#39383a"/>
-<path d="M178 391 H223 L225 395 H180 Z" fill="#39383a"/>
-<path d="M171 391h5l2 4h-5Z" fill="#e80d17"/>
-<path d="M225 391 H274 L276 395 H227 Z" fill="#39383a"/>
-<path d="M284 391 H329 L331 395 H286 Z" fill="#39383a"/>
-<path d="M277 391h5l2 4h-5Z" fill="#e80d17"/>
-<path d="M331 391 H380 L382 395 H333 Z" fill="#39383a"/>
+<path d="M0 396.45H392L646.5 238.66" fill="none" stroke="#858386" stroke-width="1.7"/>
+<path d="M0 392.4 H29.7 L30.5 394.0 H0 Z M31.7 392.4 H62.7 L63.5 394.0 H32.5 Z" fill="#39383a"/>
+<path d="M72.7 392.4 H117.7 L118.5 394.0 H73.5 Z" fill="#39383a"/>
+<path d="M65.7 392.4h5l0.8 1.6h-5Z" fill="#e80d17"/>
+<path d="M119.7 392.4 H168.7 L169.5 394.0 H120.5 Z" fill="#39383a"/>
+<path d="M178.7 392.4 H223.7 L224.5 394.0 H179.5 Z" fill="#39383a"/>
+<path d="M171.7 392.4h5l0.8 1.6h-5Z" fill="#e80d17"/>
+<path d="M225.7 392.4 H274.7 L275.5 394.0 H226.5 Z" fill="#39383a"/>
+<path d="M284.7 392.4 H329.7 L330.5 394.0 H285.5 Z" fill="#39383a"/>
+<path d="M277.7 392.4h5l0.8 1.6h-5Z" fill="#e80d17"/>
+<path d="M331.7 392.4 H380.7 L381.5 394.0 H332.5 Z" fill="#39383a"/>
 
-<path d="M383 391h5l2 4h-5Z" fill="#e80d17"/>
-<path d="M392 391.00 L428 368.68 L430 371.44 L394 393.76 Z M430 367.44 L464 346.36 L466 349.12 L432 370.20 Z" fill="#39383a"/>
-<path d="M474 340.16 L508 319.08 L510 321.84 L476 342.92 Z" fill="#39383a"/>
-<path d="M467 344.50 L472 341.40 L474 344.16 L469 347.26 Z" fill="#e80d17"/>
-<path d="M510 317.84 L544 296.76 L546 299.52 L512 320.60 Z" fill="#39383a"/>
-<path d="M554 290.56 L588 269.48 L590 272.24 L556 293.32 Z" fill="#39383a"/>
-<path d="M547 294.90 L552 291.80 L554 294.56 L549 297.66 Z" fill="#e80d17"/>
-<path d="M590 268.24 L624 247.16 L626 249.92 L592 271.00 Z" fill="#39383a"/>
-<path d="M634 240.96 L644 234.76 L646 237.52 L636 243.72 Z" fill="#39383a"/>
-<path d="M627 245.30 L632 242.20 L634 244.96 L629 248.06 Z" fill="#e80d17"/>
+<path d="M383.7 392.4h5l0.8 1.6h-5Z" fill="#e80d17"/>
+<path d="M392.8 391.50 L428.8 369.18 L429.8 370.56 L393.8 392.88 Z M430.8 367.94 L464.8 346.86 L465.8 348.24 L431.8 369.32 Z" fill="#39383a"/>
+<path d="M474.8 340.66 L508.8 319.58 L509.8 320.96 L475.8 342.04 Z" fill="#39383a"/>
+<path d="M467.8 345.00 L472.8 341.90 L473.8 343.28 L468.8 346.38 Z" fill="#e80d17"/>
+<path d="M510.8 318.34 L544.8 297.26 L545.8 298.64 L511.8 319.72 Z" fill="#39383a"/>
+<path d="M554.8 291.06 L588.8 269.98 L589.8 271.36 L555.8 292.44 Z" fill="#39383a"/>
+<path d="M547.8 295.40 L552.8 292.30 L553.8 293.68 L548.8 296.78 Z" fill="#e80d17"/>
+<path d="M590.8 268.74 L624.8 247.66 L625.8 249.04 L591.8 270.12 Z" fill="#39383a"/>
+<path d="M634.8 241.46 L644.8 235.26 L645.8 236.64 L635.8 242.84 Z" fill="#39383a"/>
+<path d="M627.8 245.80 L632.8 242.70 L633.8 244.08 L628.8 247.18 Z" fill="#e80d17"/>
 <!-- 红区上沿与下方斜切刻度 -->
-<path d="M583 113H956" stroke="#ff1016" stroke-width="2.5"/>
-<path d="M611 117 H657 L659 121 H607 Z" fill="#a70910"/>
-<path d="M667 117 H718 L720 121 H669 Z" fill="#a70910"/>
-<path d="M660 117h5l2 4h-5Z" fill="#ff1016"/>
-<path d="M720 117 H775 L777 121 H722 Z" fill="#a70910"/>
-<path d="M785 117 H836 L838 121 H787 Z" fill="#a70910"/>
-<path d="M778 117h5l2 4h-5Z" fill="#ff1016"/>
-<path d="M838 117 H893 L895 121 H840 Z" fill="#a70910"/>
-<path d="M896 117h5l2 4h-5Z" fill="#ff1016"/>
-<path d="M904 115H956V199H950Z" fill="#fa1018"/><path d="M913 116L955 199" stroke="#080808" stroke-width="3"/>
-<!-- TRIP 底边、油量底板及油量轨道下沿的连续阴影 -->
-<path d="M0 316H302L349 274L609 115" fill="none" stroke="#000" stroke-width="7" stroke-opacity=".8" filter="url(#rail-shadow)"/>
-<path d="M0 315H302L349 273L609 115" fill="none" stroke="#050505" stroke-width="2"/>
-<!-- 油量与行程 -->
-<path d="M0 287H251L218 314H0Z" fill="#ff9200"/>
-<path d="M216 314L264 270H350L302 314Z" fill="#353334"/>
-<!-- 一体式灰色斜框；各格共用同一斜率，内缩后不压住边框 -->
-<path d="M325 273.06L583 115H609.12L325 289.06Z" fill="#37383a"/>
-<path d="M330.0 273.00 L360.0 254.62 L360.0 263.62 L330.0 282.00 Z" fill="#f6f6f6"/>
-<path d="M363.2 252.66 L391.2 235.51 L391.2 244.51 L363.2 261.66 Z" fill="#f6f6f6"/>
-<path d="M394.4 233.55 L422.4 216.39 L422.4 225.39 L394.4 242.55 Z" fill="#f6f6f6"/>
-<path d="M425.6 214.43 L453.6 197.28 L453.6 206.28 L425.6 223.43 Z" fill="#f6f6f6"/>
-<path d="M456.8 195.32 L484.8 178.16 L484.8 187.16 L456.8 204.32 Z" fill="#070809"/>
-<path d="M488.0 176.20 L516.0 159.05 L516.0 168.05 L488.0 185.20 Z" fill="#070809"/>
-<path d="M519.2 157.09 L547.2 139.93 L547.2 148.93 L519.2 166.09 Z" fill="#070809"/>
-<path d="M550.4 137.97 L582.99 118 L597.68 118 L550.4 146.97 Z" fill="#070809"/>
+<path d="M583 113.5H956" stroke="#ff1016" stroke-width="2.0"/>
+<path d="M611 117.3 H657 L658.2 120.1 H607 Z" fill="#a70910"/>
+<path d="M667 117.3 H718 L719.2 120.1 H668.2 Z" fill="#a70910"/>
+<path d="M660 117.3h5l1.2 2.8h-5Z" fill="#ff1016"/>
+<path d="M720 117.3 H775 L776.2 120.1 H721.2 Z" fill="#a70910"/>
+<path d="M785 117.3 H836 L837.2 120.1 H786.2 Z" fill="#a70910"/>
+<path d="M778 117.3h5l1.2 2.8h-5Z" fill="#ff1016"/>
+<path d="M838 117.3 H889 L890.2 120.1 H839.2 Z" fill="#a70910"/>
+<path d="M896 117.3h5l1.2 2.8h-5Z" fill="#ff1016"/>
+<path d="M893 117H956V196.5H939.6Z" fill="#fa1018"/><path d="M900 117L946.6 196.5" fill="none" stroke="#080808" stroke-width="3.2"/>
+<!-- TRIP 底边、油量底板及油量轨道下沿的连续阴影（与油量斜边一条直线） -->
+<path d="M0 316H285.1L607.5 117.5" fill="none" stroke="#000" stroke-width="7" stroke-opacity=".8" filter="url(#rail-shadow)"/>
+<path d="M0 315H285.1L607.5 116.5" fill="none" stroke="#050505" stroke-width="2.5"/>
+<!-- 油量与行程：标准平行四边形（左右斜边均与油量条同斜率），右端与油量条第 1 格自然重合，底边共线 -->
+<path d="M0 287H239.2L195.1 314H0Z" fill="#ff9200"/>
+<path d="M200.1 314L276.8 267H361.8L285.1 314Z" fill="#363638"/>
+<!-- 一体式油量斜框从平行四边形上沿自然延展，与右斜边共线 -->
+<path d="M332.45 267L578.10 116.5H607.47L285.1 314Z" fill="#363638"/>
+<path d="M330.0 271.20 L360.0 252.82 L360.0 264.42 L330.0 282.80 Z" fill="#f6f6f6"/>
+<path d="M363.2 250.86 L391.2 233.71 L391.2 245.31 L363.2 262.46 Z" fill="#f6f6f6"/>
+<path d="M394.4 231.75 L422.4 214.59 L422.4 226.19 L394.4 243.35 Z" fill="#f6f6f6"/>
+<path d="M425.6 212.63 L453.6 195.48 L453.6 207.08 L425.6 224.23 Z" fill="#f6f6f6"/>
+<path d="M456.8 193.52 L484.8 176.36 L484.8 187.96 L456.8 205.12 Z" fill="#070809"/>
+<path d="M488.0 174.40 L516.0 157.25 L516.0 168.85 L488.0 186.00 Z" fill="#070809"/>
+<path d="M519.2 155.29 L547.2 138.13 L547.2 149.73 L519.2 166.89 Z" fill="#070809"/>
+<path d="M550.4 136.17 L579.25 118.50 L598.17 118.50 L550.4 147.77 Z" fill="#070809"/>
 <!-- 油泵图标 -->
-<g transform="translate(276 278.7) scale(.82)" fill="none" stroke="#f3f3f3" stroke-width="3" stroke-linejoin="round"><path d="M1 28V1h15v27M-2 29h21M5 5h7v7H5zM16 4c7 0 8 4 8 8v12c0 4-6 4-6 0v-7"/></g>
+<g transform="translate(269 274)">
+ <path d="M4 28V2Q4 0 6 0H18Q20 0 20 2V28Z" fill="#f3f3f3"/>
+ <path d="M7 4H17V12H7Z" fill="#363638"/>
+ <path d="M1 29H23" fill="none" stroke="#f3f3f3" stroke-width="2.6" stroke-linecap="round"/>
+ <path d="M20 7C25 7 27 10 27 15V24C27 28 22 28 22 24V15C22 13 20 13 20 13" fill="none" stroke="#f3f3f3" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+</g>
 <g fill="#f1f1f1" font-size="17"><text x="5" y="280" font-weight="bold">平均车速</text><text x="154" y="280" class="digital">0 km/h</text></g>
 <g fill="#090909" font-size="17"><text x="6" y="307">TRIP</text><text x="94" y="307" class="digital">9999.9 km</text></g>
 <!-- 速度数字 -->
-<g fill="none" stroke-width="11" stroke-linejoin="round" transform="skewX(-9)">
- <rect x="61" y="140" width="96" height="84" rx="23" stroke="#515153"/>
- <rect x="181" y="140" width="96" height="84" rx="23" stroke="#515153"/>
- <rect x="301" y="140" width="96" height="84" rx="23" stroke="#fff"/>
+<g fill="none" stroke-width="12" stroke-linejoin="round" transform="skewX(-9)">
+ <rect x="70" y="137" width="91" height="82" rx="22" stroke="#515153"/>
+ <rect x="191.5" y="137" width="91" height="82" rx="22" stroke="#515153"/>
+ <rect x="313" y="137" width="91" height="82" rx="22" stroke="#fff"/>
 </g>
 <text x="430" y="154" fill="#eee" font-size="22" letter-spacing="4" class="slant">km/h</text>
 <!-- 上部刻度和温度 -->
 <g fill="#f00b18" font-size="27" class="digital slant"><text x="651" y="108">8</text><text x="777" y="108">9</text><text x="883" y="108">10</text></g>
-<text x="821" y="194" fill="#eee" font-size="17" class="slant">x 1000 rpm</text>
-<path d="M650 233L705 199H956V214H751L725 237H656Z" fill="#393739"/>
-<path d="M766 201H956V214H754Z" fill="#373638"/>
-<path d="M768 203 H789 L780 212 H759 Z" fill="#08090a"/>
-<path d="M792 203 H813 L804 212 H783 Z" fill="#08090a"/>
-<path d="M816 203 H837 L828 212 H807 Z" fill="#08090a"/>
-<path d="M840 203 H861 L852 212 H831 Z" fill="#08090a"/>
-<path d="M864 203 H885 L876 212 H855 Z" fill="#f6f6f6"/>
-<path d="M888 203 H909 L900 212 H879 Z" fill="#f6f6f6"/>
-<path d="M912 203 H933 L924 212 H903 Z" fill="#f6f6f6"/>
-<path d="M936 203 H957 L948 212 H927 Z" fill="#f6f6f6"/>
-<g transform="translate(703 205)" fill="none" stroke="#eee" stroke-width="2.4" stroke-linecap="round"><path d="M7 0v20m0-16h7m-7 5h7m-7 5h7M0 23q3 3 6 0t6 0t6 0 M0 28q3 3 6 0t6 0t6 0"/></g>
+<text x="826" y="190" fill="#eee" font-size="17" class="slant">x 1000 rpm</text>
+<path d="M648 234L705 197.5H956" fill="none" stroke="#000" stroke-width="4" stroke-opacity=".65" filter="url(#rail-shadow)"/>
+<path d="M648 234L705 197.5H956" fill="none" stroke="#050709" stroke-width="2.6"/>
+<path d="M650 233L705 198H956V212H751L725 237H656Z" fill="#393739"/>
+<path d="M764 198H956V211H752Z" fill="#373638"/>
+<path d="M765 200 H784 L775 209 H756 Z" fill="#08090a"/>
+<path d="M789 200 H808 L799 209 H780 Z" fill="#08090a"/>
+<path d="M813 200 H832 L823 209 H804 Z" fill="#08090a"/>
+<path d="M837 200 H856 L847 209 H828 Z" fill="#08090a"/>
+<path d="M861 200 H880 L871 209 H852 Z" fill="#f6f6f6"/>
+<path d="M885 200 H904 L895 209 H876 Z" fill="#f6f6f6"/>
+<path d="M909 200 H928 L919 209 H900 Z" fill="#f6f6f6"/>
+<path d="M933 200 H948 L939 209 H924 Z" fill="#f6f6f6"/>
+<g transform="translate(699 202)" fill="none" stroke="#eee" stroke-width="2.4" stroke-linecap="round"><path d="M9 0v18m0-14h7m-7 5h7m-7 5h7M0 22q3 3 6 0t6 0t6 0 M0 27q3 3 6 0t6 0t6 0"/><path d="M9 17.5C6.8 17.5 6.8 21 9 21C11.2 21 11.2 17.5 9 17.5Z" fill="#eee" stroke="none"/></g>
 <text x="773" y="240" fill="#ddd" font-size="19" class="digital">60 °C</text>
 <!-- 下部刻度 -->
 <g fill="#777779" font-size="27" class="digital slant"><text x="3" y="427" fill="#fff">0</text><text x="64" y="427">1</text><text x="169" y="427">2</text><text x="275" y="427">3</text><text x="383" y="427">4</text><text x="473" y="377">5</text><text x="552" y="327">6</text><text x="632" y="279">7</text></g>
 <!-- 挡位 -->
-<rect x="841" y="324" width="87" height="90" rx="6" fill="#14191d" stroke="#8d8b8d" stroke-width="2.5"/>
+<rect x="841" y="324" width="87" height="90" rx="6" fill="#0b1014" stroke="#8e8e90" stroke-width="2.5"/>
 <text x="884.5" y="398" text-anchor="middle" fill="#fff" font-size="78" font-family="Arial,sans-serif">T</text>
 <!-- 钥匙和胎压 -->
-<g transform="translate(40 510)" fill="none" stroke="#39e500" stroke-width="5" stroke-linecap="round"><circle cx="36" cy="0" r="9"/><path d="M26 0H0m5 0v8m8-8v6"/></g>
+<g transform="translate(36 510)" fill="none" stroke="#4ce214" stroke-width="5.4" stroke-linecap="round"><circle cx="38" cy="0" r="9.5"/><path d="M28 0H0m5 0v9m9-9v8"/></g>
 <g fill="#e8e8e8" font-size="22" class="digital"><text x="442" y="519">FW 2.4<tspan font-size="14">Bar</tspan> 30<tspan font-size="14">°C</tspan></text><text x="685" y="519">RW 2.4<tspan font-size="14">Bar</tspan> 30<tspan font-size="14">°C</tspan></text></g>
 </svg>
 </main>

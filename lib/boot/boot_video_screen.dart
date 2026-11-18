@@ -7,7 +7,9 @@ import 'package:video_player/video_player.dart';
 import '../dashboard/dashboard_screen.dart';
 
 class BootVideoScreen extends StatefulWidget {
-  const BootVideoScreen({super.key});
+  const BootVideoScreen({super.key, this.dashboard = const DashboardScreen()});
+
+  final Widget dashboard;
 
   @override
   State<BootVideoScreen> createState() => _BootVideoScreenState();
@@ -20,12 +22,13 @@ class _BootVideoScreenState extends State<BootVideoScreen> {
   bool _fadingToBlack = false;
   bool _showDashboard = false;
   bool _finishing = false;
+  Future<void>? _videoRelease;
 
   @override
   void initState() {
     super.initState();
     _videoController = VideoPlayerController.asset(
-      'assets/video/loading.mp4',
+      'assets/video/apexmoto-boot.mp4',
     )..addListener(_handleVideoProgress);
     unawaited(_initializeVideo());
   }
@@ -33,10 +36,11 @@ class _BootVideoScreenState extends State<BootVideoScreen> {
   Future<void> _initializeVideo() async {
     try {
       await _videoController.initialize().timeout(const Duration(seconds: 5));
+      if (!mounted || _finishing) return;
       await _videoController.setLooping(false);
       await _videoController.setVolume(kIsWeb ? 0 : 1);
 
-      if (!mounted) return;
+      if (!mounted || _finishing) return;
       setState(() => _videoReady = true);
 
       final duration = _videoController.value.duration;
@@ -60,30 +64,50 @@ class _BootVideoScreenState extends State<BootVideoScreen> {
     }
 
     final duration = value.duration;
-    if (duration > Duration.zero &&
-        value.position >= duration - const Duration(milliseconds: 80)) {
+    if (value.isCompleted ||
+        (duration > Duration.zero &&
+            value.position >= duration - const Duration(milliseconds: 80))) {
       _finishBoot();
     }
   }
 
-  void _finishBoot() {
+  Future<void> _finishBoot() async {
     if (_finishing || !mounted) return;
     _finishing = true;
     _fallbackTimer?.cancel();
     setState(() => _fadingToBlack = true);
 
-    Future<void>.delayed(const Duration(milliseconds: 240), () {
-      if (!mounted) return;
-      setState(() => _showDashboard = true);
-    });
+    await Future<void>.delayed(const Duration(milliseconds: 240));
+    if (!mounted) return;
+    setState(() => _videoReady = false);
+    // Detach the texture before releasing its native decoder. Only initialize
+    // dashboard device services once the player has finished shutting down.
+    await WidgetsBinding.instance.endOfFrame;
+    await _releaseVideo();
+    if (!mounted) return;
+    setState(() => _showDashboard = true);
+  }
+
+  Future<void> _releaseVideo() => _videoRelease ??= _disposeVideo();
+
+  Future<void> _disposeVideo() async {
+    _videoController.removeListener(_handleVideoProgress);
+    try {
+      await _videoController.pause();
+    } on Object {
+      // An initialization error may leave no player to pause.
+    }
+    try {
+      await _videoController.dispose();
+    } on Object {
+      // Playback failure must not prevent the dashboard from opening.
+    }
   }
 
   @override
   void dispose() {
     _fallbackTimer?.cancel();
-    _videoController
-      ..removeListener(_handleVideoProgress)
-      ..dispose();
+    unawaited(_releaseVideo());
     super.dispose();
   }
 
@@ -96,7 +120,10 @@ class _BootVideoScreenState extends State<BootVideoScreen> {
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeIn,
         child: _showDashboard
-            ? const DashboardScreen(key: ValueKey('dashboard'))
+            ? KeyedSubtree(
+                key: const ValueKey('dashboard'),
+                child: widget.dashboard,
+              )
             : Stack(
                 key: const ValueKey('boot-video'),
                 fit: StackFit.expand,
@@ -105,7 +132,7 @@ class _BootVideoScreenState extends State<BootVideoScreen> {
                   if (_videoReady)
                     Positioned.fill(
                       child: FittedBox(
-                        fit: BoxFit.cover,
+                        fit: BoxFit.contain,
                         clipBehavior: Clip.hardEdge,
                         child: SizedBox(
                           width: _videoController.value.size.width,

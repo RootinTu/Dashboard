@@ -104,25 +104,34 @@ void main() {
     expect(source.published.last.sequence, greaterThan(0));
   });
 
-  test('long press accelerates, shifts at 12000 rpm, and then downshifts', () {
-    final controller = TelemetryController(simulate: false);
-    addTearDown(controller.dispose);
+  test(
+    'CVT accelerates smoothly in T mode without shift drops and slows on coast',
+    () {
+      final controller = TelemetryController(simulate: false);
+      addTearDown(controller.dispose);
 
-    controller.setThrottlePressed(true);
-    controller.advanceSimulationForTest(30);
+      expect(controller.gear.value, 'T');
+      controller.setThrottlePressed(true);
+      var prevRpm = 0.0;
+      for (var i = 0; i < 40; i++) {
+        controller.advanceSimulationForTest(1);
+        expect(controller.gear.value, 'T');
+        expect(controller.rpm.value, greaterThanOrEqualTo(prevRpm));
+        expect(controller.rpm.value, lessThan(8.0));
+        prevRpm = controller.rpm.value;
+      }
+      expect(controller.speed.value, greaterThan(40));
 
-    expect(controller.speed.value, greaterThan(32));
-    expect(controller.gear.value, '2');
-    expect(controller.rpm.value, lessThanOrEqualTo(12));
+      controller.setThrottlePressed(false);
+      controller.advanceSimulationForTest(25);
 
-    controller.setThrottlePressed(false);
-    controller.advanceSimulationForTest(25);
+      expect(controller.gear.value, 'T');
+      expect(controller.speed.value, lessThan(35));
+      expect(controller.rpm.value, lessThan(prevRpm));
+    },
+  );
 
-    expect(controller.speed.value, lessThan(32));
-    expect(controller.gear.value, '1');
-  });
-
-  test('simulation is capped at 145 km/h in sixth gear', () {
+  test('simulation is capped at 145 km/h in CVT modes', () {
     final controller = TelemetryController(simulate: false);
     addTearDown(controller.dispose);
 
@@ -130,9 +139,40 @@ void main() {
     controller.advanceSimulationForTest(1000);
 
     expect(controller.speed.value, 145);
-    expect(controller.gear.value, '6');
-    expect(controller.rpm.value, lessThanOrEqualTo(12));
+    expect(controller.gear.value, 'T');
+    expect(controller.rpm.value, lessThan(8.0));
+
+    controller.toggleDriveMode();
+    expect(controller.gear.value, 'S');
+    controller.advanceSimulationForTest(100);
+    expect(controller.speed.value, 145);
+    expect(controller.gear.value, 'S');
+    expect(controller.rpm.value, lessThanOrEqualTo(10.0));
   });
+
+  test(
+    'CVT Sport (S) mode revs higher and accelerates faster than Tour (T)',
+    () {
+      final tour = TelemetryController(simulate: false);
+      final sport = TelemetryController(simulate: false);
+      addTearDown(tour.dispose);
+      addTearDown(sport.dispose);
+
+      sport.toggleDriveMode();
+      expect(tour.gear.value, 'T');
+      expect(sport.gear.value, 'S');
+
+      tour.setThrottlePressed(true);
+      sport.setThrottlePressed(true);
+      tour.advanceSimulationForTest(25);
+      sport.advanceSimulationForTest(25);
+
+      expect(sport.speed.value, greaterThan(tour.speed.value));
+      expect(sport.rpm.value, greaterThan(tour.rpm.value));
+      expect(tour.rpm.value, lessThan(8.0));
+      expect(sport.rpm.value, lessThan(8.0));
+    },
+  );
 
   test(
     'keeps exact phone battery readings while updating gauge segments',

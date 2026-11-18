@@ -26,7 +26,11 @@ class TelemetryController extends ChangeNotifier {
     }
     if (deviceSource != null) {
       _deviceSubscription = deviceSource!.updates.listen(_applyDeviceUpdate);
-      unawaited(deviceSource!.connect());
+      unawaited(
+        deviceSource!.connect().catchError((Object error, StackTrace stack) {
+          debugPrint('Optional device telemetry could not start: $error');
+        }),
+      );
     }
     if (simulate) {
       _timer = Timer.periodic(
@@ -42,39 +46,10 @@ class TelemetryController extends ChangeNotifier {
 
   static const int maxSpeedKph = 145;
   static const double maxRpm = 12;
-  // 每个档位的升档转速阈值（x1000 rpm），6档不再升档
-  static const List<double> _gearUpShiftRpm = <double>[
-    0,
-    10.0, // 1→2
-    10.0, // 2→3
-    10.0, // 3→4
-    10.5, // 4→5
-    10.5, // 5→6
-    double.infinity, // 6 不再升档
-  ];
-  // 每个档位的降档转速阈值（x1000 rpm），低于此值自动降档
-  static const List<double> _gearDownShiftRpm = <double>[
-    0,
-    0, // N→1 无降档
-    5.0, // 2→1
-    5.0, // 3→2
-    5.0, // 4→3
-    5.0, // 5→4
-    5.0, // 6→5
-  ];
-  static const List<double> _gearTopSpeeds = <double>[
-    0,
-    32,
-    55,
-    80,
-    105,
-    128,
-    145,
-  ];
 
   final ValueNotifier<int> speed = ValueNotifier<int>(0);
-  final ValueNotifier<String> gear = ValueNotifier<String>('N');
-  final ValueNotifier<double> rpm = ValueNotifier<double>(0.8);
+  final ValueNotifier<String> gear = ValueNotifier<String>('T');
+  final ValueNotifier<double> rpm = ValueNotifier<double>(0);
   String? connectionError;
 
   String clock = '20:00';
@@ -86,7 +61,7 @@ class TelemetryController extends ChangeNotifier {
   /// distance, so it stays at zero the way the reference cluster reads.
   double averageSpeedKph = 0;
 
-  String mode = 'SPORT';
+  String mode = 'TOUR';
   int tcs = 2;
   int abs = 1;
   double frontTireBar = 2.4;
@@ -110,75 +85,77 @@ class TelemetryController extends ChangeNotifier {
   Timer? _timer;
   StreamSubscription<DeviceTelemetryUpdate>? _deviceSubscription;
   double _simulatedSpeed = 0;
-  int _gearNumber = 0;
+  String _cvtMode = 'T';
   bool _throttlePressed = false;
-  bool _upshiftPending = false;
   int? _fuelSegment;
   int? _temperatureSegment;
   int _sequence = 0;
 
   bool get throttlePressed => _throttlePressed;
+  bool get isSportMode => _cvtMode == 'S';
 
   void _simulateFrame() {
-    // 1. 更新速度
+    final sport = isSportMode;
+    // 1. 按升仕 368G CVT 动力特性更新车速：T 模式输出平顺，S 模式加速更迅猛。
     if (_throttlePressed) {
-      if (_gearNumber == 0) _gearNumber = 1;
-      final acceleration = switch (_gearNumber) {
-        1 => 1.25,
-        2 => 1.05,
-        3 => 0.85,
-        4 => 0.65,
-        5 => 0.48,
-        _ => 0.34,
-      };
+      final speedRatio = _simulatedSpeed / maxSpeedKph;
+      final acceleration = sport
+          ? math.max(0.35, 1.65 * (1 - 0.65 * speedRatio))
+          : math.max(0.28, 1.35 * (1 - 0.68 * speedRatio));
       _simulatedSpeed = (_simulatedSpeed + acceleration).clamp(
         0.0,
         maxSpeedKph.toDouble(),
       );
     } else {
-      _simulatedSpeed = math.max(0, _simulatedSpeed - 0.65);
+      _simulatedSpeed = math.max(0, _simulatedSpeed - 0.78);
     }
 
-    // 2. 先计算当前 RPM（用于升/降档判断）
-    _updateRpm();
-
-    // 3. 升档：手动长按（单次）或转速到达升档点
-    if (_gearNumber > 0 && _gearNumber < 6) {
-      if (_upshiftPending) {
-        _gearNumber++; // 手动升档（长按档位，单次）
-        _upshiftPending = false;
-      } else if (rpm.value >= _gearUpShiftRpm[_gearNumber]) {
-        _gearNumber++; // 自动升档（转速到达升档点）
-      }
+    // 2. CVT 无级变速平顺跟随目标转速（无传统手动档掉转台阶）。
+    final targetRpm = _targetCvtRpm(
+      _simulatedSpeed,
+      throttle: _throttlePressed,
+      sport: sport,
+    );
+    if (_simulatedSpeed <= 0.05 && !_throttlePressed) {
+      rpm.value = 0;
+    } else {
+      final blend = _throttlePressed ? 0.38 : 0.25;
+      rpm.value = (rpm.value + (targetRpm - rpm.value) * blend).clamp(
+        0.0,
+        10.0,
+      );
     }
-
-    // 4. 降档：RPM 过低（松开油门时）或速度过低
-    if (!_throttlePressed) {
-      while (_gearNumber > 1 && rpm.value <= _gearDownShiftRpm[_gearNumber]) {
-        _gearNumber--;
-      }
-    }
-    while (_gearNumber > 1 &&
-        _simulatedSpeed <= _gearTopSpeeds[_gearNumber - 1] * 0.72) {
-      _gearNumber--;
-    }
-    if (_simulatedSpeed <= 0.05) _gearNumber = 0;
-
-    // 5. 档位变动后重新计算 RPM（用于显示）
-    _updateRpm();
 
     speed.value = _simulatedSpeed.round();
-    gear.value = _gearNumber == 0 ? 'N' : '$_gearNumber';
+    gear.value = _cvtMode;
     notifyListeners();
   }
 
-  void _updateRpm() {
-    if (_gearNumber == 0) {
-      rpm.value = 0.8;
-      return;
+  double _targetCvtRpm(
+    double speedKph, {
+    required bool throttle,
+    required bool sport,
+  }) {
+    if (speedKph <= 0.05 && !throttle) return 0;
+    if (throttle) {
+      // 起步迅速进入离合器接合区，随后由普利珠稳态维持在扭矩/功率区间随车速渐升。
+      final clutchBase = sport ? 2.6 : 2.2;
+      final variatorPlateau = sport ? 6.0 : 5.0;
+      final overdriveSlope = sport ? 0.0165 : 0.0175;
+      final engagementRate = sport ? 7.5 : 9.0;
+      final engage = 1.0 - math.exp(-speedKph / engagementRate);
+      final targetCruise =
+          variatorPlateau + math.max(0.0, speedKph - 20.0) * overdriveSlope;
+      return (clutchBase + (targetCruise - clutchBase) * engage).clamp(
+        0.0,
+        10.0,
+      );
     }
-    final ratio = _simulatedSpeed / _gearTopSpeeds[_gearNumber];
-    rpm.value = math.max(1.2, ratio * maxRpm).clamp(0, maxRpm);
+    if (speedKph < 15.0) {
+      return (sport ? 1.8 : 1.6) * (speedKph / 15.0);
+    }
+    return ((sport ? 1.8 : 1.6) + (speedKph - 15.0) * (sport ? 0.032 : 0.028))
+        .clamp(0.0, 10.0);
   }
 
   void setThrottlePressed(bool pressed) {
@@ -187,12 +164,17 @@ class TelemetryController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void requestUpshift() {
-    _upshiftPending = true;
+  void toggleDriveMode() {
+    setDriveMode(_cvtMode == 'T' ? 'S' : 'T');
   }
 
-  void cancelUpshift() {
-    _upshiftPending = false;
+  void setDriveMode(String nextMode) {
+    final normalized = nextMode.toUpperCase() == 'S' ? 'S' : 'T';
+    if (_cvtMode == normalized && gear.value == normalized) return;
+    _cvtMode = normalized;
+    mode = normalized == 'S' ? 'SPORT' : 'TOUR';
+    gear.value = normalized;
+    notifyListeners();
   }
 
   @visibleForTesting
@@ -310,7 +292,11 @@ class TelemetryController extends ChangeNotifier {
   void applySnapshot(TelemetrySnapshot snapshot) {
     if (snapshot.speed case final value?) speed.value = value;
     if (snapshot.rpm case final value?) rpm.value = value.clamp(0, maxRpm);
-    if (snapshot.gear case final value?) gear.value = value;
+    if (snapshot.gear case final value?) {
+      gear.value = value;
+      final normalized = value.toUpperCase();
+      if (normalized == 'T' || normalized == 'S') _cvtMode = normalized;
+    }
     if (snapshot.fuel case final value?) fuel = value.clamp(0, 1);
     if (snapshot.fuelPercent case final value?) fuelPercent = value;
     if (snapshot.engineTemp case final value?) {

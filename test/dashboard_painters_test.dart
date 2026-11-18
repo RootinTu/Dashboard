@@ -62,13 +62,38 @@ void main() {
     }
   });
 
-  test('redline wedge is drawn and does not depend on engine speed', () async {
+  test('tachometer fills progressively and keeps the redline wedge', () async {
     final idle = await raster(0);
-    final redFull = await raster(13);
+    final middle = await raster(4);
+    final redFull = await raster(12);
     int red(List<int> pixels) =>
         countPixels(pixels, (r, g, b) => r > 190 && g < 70 && b < 90);
     expect(red(redFull), greaterThan(2000));
-    expect(redFull, idle);
+    int orange(List<int> pixels, int x, int y) {
+      final i = (y * 956 + x) * 4;
+      return pixels[i];
+    }
+
+    expect(orange(idle, 150, 330), lessThan(80));
+    expect(orange(middle, 150, 330), greaterThan(200));
+    expect(orange(middle, 500, 290), lessThan(80));
+    expect(orange(redFull, 500, 290), greaterThan(200));
+  });
+
+  test('red scale marks remain above the filled tachometer', () async {
+    final full = await raster(10);
+    for (final (x, y) in [
+      (68, 393),
+      (174, 393),
+      (470, 344),
+      (663, 119),
+      (781, 119),
+    ]) {
+      final i = (y * 956 + x) * 4;
+      expect(full[i], greaterThan(200));
+      expect(full[i + 1], lessThan(40));
+      expect(full[i + 2], lessThan(40));
+    }
   });
 
   test('invalid and out of range telemetry has bounded rendering', () async {

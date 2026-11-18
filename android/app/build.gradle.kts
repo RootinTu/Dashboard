@@ -9,14 +9,16 @@ plugins {
 
 // Flutter's Dart define must also gate native startup. A Dart-only guard runs
 // after Activity creation and plugin registration, too late to isolate SDKs.
-val referencePreviewBuild = (project.findProperty("dart-defines") as? String)
+val decodedDartDefines = (project.findProperty("dart-defines") as? String)
     .orEmpty()
     .split(',')
     .filter { it.isNotBlank() }
     .mapNotNull { encoded ->
         runCatching { String(Base64.getDecoder().decode(encoded), Charsets.UTF_8) }.getOrNull()
     }
-    .any { it == "REFERENCE_PREVIEW=true" }
+val referencePreviewBuild = decodedDartDefines.contains("REFERENCE_PREVIEW=true")
+val compatibilityRendererBuild = referencePreviewBuild ||
+    decodedDartDefines.contains("COMPAT_RENDERER=true")
 
 android {
     namespace = "com.apexride.apex_dash"
@@ -59,7 +61,7 @@ android {
 
 // Derive the preview manifest from the normal one to avoid maintaining two
 // copies. A normal build keeps Flutter's default renderer selection unchanged.
-if (referencePreviewBuild) {
+if (compatibilityRendererBuild) {
     val baseManifest = layout.projectDirectory.file("src/main/AndroidManifest.xml")
     val previewManifest = layout.buildDirectory.file("generated/preview/AndroidManifest.xml")
     val generatePreviewManifest = tasks.register("generatePreviewAndroidManifest") {

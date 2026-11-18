@@ -121,7 +121,12 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
   }
 
   Future<void> _connectLocation() async {
-    if (await _connectTencentLocation()) return;
+    // Keep the optional native SDK opt-in; system location remains available
+    // without loading Tencent's native library at the dashboard transition.
+    if (const bool.fromEnvironment('TENCENT_NATIVE_LOCATION') &&
+        await _connectTencentLocation()) {
+      return;
+    }
 
     await _locate();
     _locationTimer = Timer.periodic(
@@ -134,23 +139,20 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
     final started = await _tencentLocation.start();
     if (!started) return false;
 
-    _tencentLocationSubscription = _tencentLocation.updates.listen(
-      (update) {
-        if (_closed) return;
-        _emitLocation(
-          update.latitude!,
-          update.longitude!,
-          accuracyMeters: update.locationAccuracyMeters ?? 0,
-          source: update.locationSource ?? 'tencent_location_sdk',
-          provider: update.locationProvider,
-          bearingDegrees: update.locationBearingDegrees,
-          city: update.locationCity,
-          address: update.locationAddress,
-          updatedAt: update.locationUpdatedAt,
-        );
-      },
-      onError: (_) {},
-    );
+    _tencentLocationSubscription = _tencentLocation.updates.listen((update) {
+      if (_closed) return;
+      _emitLocation(
+        update.latitude!,
+        update.longitude!,
+        accuracyMeters: update.locationAccuracyMeters ?? 0,
+        source: update.locationSource ?? 'tencent_location_sdk',
+        provider: update.locationProvider,
+        bearingDegrees: update.locationBearingDegrees,
+        city: update.locationCity,
+        address: update.locationAddress,
+        updatedAt: update.locationUpdatedAt,
+      );
+    }, onError: (_) {});
     return true;
   }
 
