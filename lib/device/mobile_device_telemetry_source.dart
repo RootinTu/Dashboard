@@ -28,7 +28,6 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
 
   static const String _tencentMapKey = String.fromEnvironment(
     'TENCENT_MAP_KEY',
-    defaultValue: 'BV5BZ-KEQLL-CDDPP-MSB52-QCRA7-R6BX4',
   );
 
   @override
@@ -252,6 +251,7 @@ class MobileDeviceTelemetrySource implements DeviceTelemetrySource {
   }
 
   Future<void> _locateByIp() async {
+    if (_tencentMapKey.isEmpty) return;
     try {
       final uri = Uri.parse(
         'https://apis.map.qq.com/ws/location/v1/ip?key=$_tencentMapKey',

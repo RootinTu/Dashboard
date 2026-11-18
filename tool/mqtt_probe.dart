@@ -12,20 +12,21 @@ Future<void> main() async {
     return;
   }
 
-  const host = 'mqtt.likeasuka.icu';
+  final host = Platform.environment['MQTT_HOST'];
+  final username = Platform.environment['MQTT_USERNAME'];
+  if (host == null || host.isEmpty || username == null || username.isEmpty) {
+    stderr.writeln('MQTT_HOST and MQTT_USERNAME are required.');
+    exitCode = 2;
+    return;
+  }
   final port = int.tryParse(Platform.environment['MQTT_PORT'] ?? '') ?? 8883;
   final secure = Platform.environment['MQTT_TLS'] != 'false';
   final inspectCertificate =
       Platform.environment['MQTT_INSPECT_CERTIFICATE'] == 'true';
-  const username = 'dashboard-user-001';
   const topic = 'vehicles/motorcycle-001/telemetry';
   final clientId = 'dashboard-probe-${DateTime.now().millisecondsSinceEpoch}';
 
-  final client = MqttServerClient.withPort(
-    host,
-    clientId,
-    port,
-  )
+  final client = MqttServerClient.withPort(host, clientId, port)
     ..secure = secure
     ..keepAlivePeriod = 20
     ..logging(on: false)
@@ -46,7 +47,9 @@ Future<void> main() async {
 
   try {
     stdout.writeln('Connecting to $host:$port...');
-    await client.connect(username, password).timeout(const Duration(seconds: 15));
+    await client
+        .connect(username, password)
+        .timeout(const Duration(seconds: 15));
 
     if (client.connectionStatus?.state != MqttConnectionState.connected) {
       throw StateError(
@@ -66,9 +69,12 @@ Future<void> main() async {
     final message = await client.updates!
         .expand((messages) => messages)
         .first
-        .timeout(const Duration(seconds: 10), onTimeout: () {
-          throw TimeoutException('No telemetry received within 10 seconds.');
-        });
+        .timeout(
+          const Duration(seconds: 10),
+          onTimeout: () {
+            throw TimeoutException('No telemetry received within 10 seconds.');
+          },
+        );
 
     final publish = message.payload as MqttPublishMessage;
     final payload = MqttPublishPayload.bytesToStringAsString(

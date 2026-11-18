@@ -14,25 +14,16 @@ class MqttConfig {
   factory MqttConfig.fromEnvironment() {
     return const MqttConfig(
       enabled: bool.fromEnvironment('MQTT_ENABLED', defaultValue: false),
-      host: String.fromEnvironment(
-        'MQTT_HOST',
-        defaultValue: 'mqtt.likeasuka.icu',
-      ),
+      host: String.fromEnvironment('MQTT_HOST'),
       port: int.fromEnvironment('MQTT_PORT', defaultValue: 8883),
       secure: bool.fromEnvironment('MQTT_TLS', defaultValue: true),
-      username: String.fromEnvironment(
-        'MQTT_USERNAME',
-        defaultValue: 'dashboard-user-001',
-      ),
+      username: String.fromEnvironment('MQTT_USERNAME'),
       password: String.fromEnvironment('MQTT_PASSWORD'),
       vehicleId: String.fromEnvironment(
         'MQTT_VEHICLE_ID',
         defaultValue: 'motorcycle-001',
       ),
-      webSocketUrl: String.fromEnvironment(
-        'MQTT_WS_URL',
-        defaultValue: 'wss://mqtt.likeasuka.icu/mqtt',
-      ),
+      webSocketUrl: String.fromEnvironment('MQTT_WS_URL'),
       webSocketPort: int.fromEnvironment('MQTT_WS_PORT', defaultValue: 443),
     );
   }
@@ -54,6 +45,11 @@ class MqttConfig {
 
   void validate() {
     if (!enabled) return;
+    if (host.isEmpty && webSocketUrl.isEmpty) {
+      throw StateError(
+        'MQTT_HOST or MQTT_WS_URL is required when MQTT is enabled.',
+      );
+    }
     if (username.isEmpty || password.isEmpty) {
       throw StateError(
         'MQTT_USERNAME and MQTT_PASSWORD are required when MQTT is enabled.',

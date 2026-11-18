@@ -11,10 +11,16 @@ Future<void> main() async {
     return;
   }
 
-  const host = 'mqtt.likeasuka.icu';
+  final host = Platform.environment['MQTT_HOST'];
+  final username = Platform.environment['MQTT_USERNAME'];
+  if (host == null || host.isEmpty || username == null || username.isEmpty) {
+    stderr.writeln('MQTT_HOST and MQTT_USERNAME are required.');
+    exitCode = 2;
+    return;
+  }
   const topic = 'vehicles/motorcycle-001/telemetry';
-  const username = 'dashboard-user-001';
-  final clientId = 'dashboard-publisher-${DateTime.now().millisecondsSinceEpoch}';
+  final clientId =
+      'dashboard-publisher-${DateTime.now().millisecondsSinceEpoch}';
   final client = MqttServerClient.withPort(host, clientId, 8883)
     ..secure = true
     ..keepAlivePeriod = 20
@@ -38,11 +44,7 @@ Future<void> main() async {
         '"timestamp":${DateTime.now().millisecondsSinceEpoch},'
         '"speed":128,"rpm":10800,"gear":"N","fuel":0.7}',
       );
-    client.publishMessage(
-      topic,
-      MqttQos.atLeastOnce,
-      payload.payload!,
-    );
+    client.publishMessage(topic, MqttQos.atLeastOnce, payload.payload!);
     await Future<void>.delayed(const Duration(seconds: 2));
     stdout.writeln('Published telemetry to $topic over TLS.');
   } catch (error) {

@@ -1,7 +1,12 @@
 import 'dart:io';
 
 Future<void> main() async {
-  const host = 'mqtt.likeasuka.icu';
+  final host = Platform.environment['MQTT_HOST'];
+  if (host == null || host.isEmpty) {
+    stderr.writeln('MQTT_HOST is required.');
+    exitCode = 2;
+    return;
+  }
   const port = 8883;
 
   X509Certificate? rejectedCertificate;
