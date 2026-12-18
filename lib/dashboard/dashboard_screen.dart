@@ -1,7 +1,12 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../device/mobile_device_telemetry_source.dart';
+import 'cluster_sprite_atlas.dart';
 import 'dashboard_painters.dart';
+import 'function_icons_painter.dart';
 import 'mqtt_config.dart';
 import 'mqtt_telemetry_source.dart';
 import 'telemetry_controller.dart';
@@ -13,21 +18,44 @@ class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
     this.referencePreview = const bool.fromEnvironment('REFERENCE_PREVIEW'),
+    this.playStartupSweep = false,
   });
 
   /// Fixed photograph values without device readings or simulation timers.
   final bool referencePreview;
 
+  /// Plays the 368G ignition self-check sweep before settling to live state.
+  final bool playStartupSweep;
+
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen>
+    with SingleTickerProviderStateMixin {
   late final TelemetryController controller;
+  late final Listenable _repaintListenable;
+  AnimationController? _sweepController;
+  bool _sweeping = false;
 
   @override
   void initState() {
     super.initState();
+    unawaited(ClusterSpriteAtlas.ensureLoaded());
+    if (widget.playStartupSweep && !widget.referencePreview) {
+      _sweeping = true;
+      _sweepController =
+          AnimationController(
+            vsync: this,
+            duration: const Duration(milliseconds: 1450),
+          )..addStatusListener((status) {
+            if (status == AnimationStatus.completed && _sweeping) {
+              _sweeping = false;
+              if (mounted) setState(() {});
+            }
+          });
+      _sweepController!.forward();
+    }
     if (widget.referencePreview) {
       controller = TelemetryController(simulate: false)
         ..applySnapshot(
@@ -45,6 +73,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             rearTireBar: 2.4,
           ),
         );
+      _repaintListenable = Listenable.merge([
+        controller,
+        ClusterSpriteAtlas.revision,
+      ]);
       return;
     }
     final mqttConfig = MqttConfig.fromEnvironment();
@@ -55,10 +87,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
             deviceSource: MobileDeviceTelemetrySource(),
           )
         : TelemetryController(deviceSource: MobileDeviceTelemetrySource());
+    controller.addListener(_stopSweepOnInput);
+    _repaintListenable = Listenable.merge([
+      controller,
+      ClusterSpriteAtlas.revision,
+      ?_sweepController,
+    ]);
+  }
+
+  void _stopSweepOnInput() {
+    if (_sweeping && controller.throttlePressed) {
+      _sweeping = false;
+      _sweepController?.stop();
+    }
   }
 
   @override
   void dispose() {
+    controller.removeListener(_stopSweepOnInput);
+    _sweepController?.dispose();
     controller.dispose();
     super.dispose();
   }
@@ -70,7 +117,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: FittedBox(
         fit: BoxFit.contain,
         child: AnimatedBuilder(
-          animation: controller,
+          animation: _repaintListenable,
           // Text and vector paths share one fixed coordinate system. The
           // surrounding FittedBox scales both together, including on devices
           // whose system accessibility setting requests larger text.
@@ -78,6 +125,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: _ReferenceTft(
               controller: controller,
               referencePreview: widget.referencePreview,
+              sweepProgress: _sweeping ? _sweepController?.value : null,
             ),
           ),
         ),
@@ -91,32 +139,61 @@ class _ReferenceTft extends StatelessWidget {
   const _ReferenceTft({
     required this.controller,
     required this.referencePreview,
+    this.sweepProgress,
   });
 
   final TelemetryController controller;
   final bool referencePreview;
+  final double? sweepProgress;
 
   @override
   Widget build(BuildContext context) {
-    final speed = controller.speed.value.clamp(
-      0,
-      TelemetryController.maxSpeedKph,
-    );
+    final sweeping = sweepProgress != null;
+    final u = sweepProgress ?? 0.0;
+    final sweepWave = !sweeping
+        ? 0.0
+        : u < 0.48
+        ? Curves.easeOutCubic.transform(u / 0.48)
+        : Curves.easeInOutCubic.transform(1.0 - (u - 0.48) / 0.52);
+
+    final speed = sweeping
+        ? (188 * sweepWave).round()
+        : controller.speed.value.clamp(0, TelemetryController.maxSpeedKph);
+    final displayRpm = sweeping ? 10.0 * sweepWave : controller.rpm.value;
+    final displayFuel = !sweeping
+        ? controller.fuel
+        : u < 0.48
+        ? sweepWave
+        : ui.lerpDouble(1.0, controller.fuel, (u - 0.48) / 0.52)!;
+    final displayTemp = !sweeping
+        ? controller.coolantTempC
+        : u < 0.48
+        ? ui.lerpDouble(controller.coolantTempC, 120, sweepWave)!
+        : ui.lerpDouble(120, controller.coolantTempC, (u - 0.48) / 0.52)!;
+    final selfCheckAllOn = sweeping && u < 0.72;
+
     return SizedBox(
       key: const Key('tft-cluster'),
       width: 956,
       height: 540,
       child: CustomPaint(
         painter: SupersportClusterPainter(
-          rpm: controller.rpm.value,
-          coolantTempC: controller.coolantTempC,
-          fuel: controller.fuel,
+          rpm: displayRpm,
+          coolantTempC: displayTemp,
+          fuel: displayFuel,
+          sprites: ClusterSpriteAtlas.current,
         ),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             _label(controller.clock, 40, 42, 29, width: 103),
-            if (!referencePreview) ClusterWarningBar(controller: controller),
+            if (!referencePreview) ...[
+              ClusterWarningBar(
+                controller: controller,
+                selfCheckAllOn: selfCheckAllOn,
+              ),
+              ClusterFunctionBar(selfCheckAllOn: selfCheckAllOn),
+            ],
             _label('ODO', 644, 42, 29, width: 70),
             _label(
               controller.odo.split(' ').first,
@@ -138,7 +215,8 @@ class _ReferenceTft extends StatelessWidget {
                   key: const Key('speed-value'),
                   painter: SiteSpeedPainter(
                     speed: speed,
-                    warning: speed >= TelemetryController.maxSpeedKph,
+                    warning:
+                        !sweeping && speed >= TelemetryController.maxSpeedKph,
                   ),
                 ),
               ),
@@ -189,18 +267,12 @@ class _ReferenceTft extends StatelessWidget {
                 width: mark.$2.length * 19.0,
                 scaleY: 0.78,
                 italic: true,
-                color: controller.rpm.value >= mark.$1
+                color: displayRpm >= mark.$1
                     ? const Color(0xFFFF4550)
                     : const Color(0xFFF00B18),
               ),
             _label('x 1000 rpm', 826, 190, 17, width: 98, italic: true),
-            _label(
-              '${controller.coolantTempC.round()}',
-              773,
-              240,
-              19,
-              width: 24,
-            ),
+            _label('${displayTemp.round()}', 773, 240, 19, width: 24),
             _label('°C', 806, 240, 19, width: 20, font: 'NotoSansSC'),
             for (final mark in const [
               (0, '0', 3.0, 422.0),
@@ -220,7 +292,7 @@ class _ReferenceTft extends StatelessWidget {
                 width: 19,
                 scaleY: 0.78,
                 italic: true,
-                color: mark.$1 <= controller.rpm.value
+                color: mark.$1 <= displayRpm
                     ? Colors.white
                     : const Color(0xFF777779),
               ),

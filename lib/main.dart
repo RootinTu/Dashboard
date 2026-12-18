@@ -1,12 +1,13 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'boot/boot_video_screen.dart';
+import 'boot/zontes_boot_screen.dart';
+import 'dashboard/cluster_sprite_atlas.dart';
 import 'dashboard/dashboard_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ClusterSpriteAtlas.ensureLoaded();
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.landscapeLeft,
     DeviceOrientation.landscapeRight,
@@ -34,13 +35,11 @@ class ApexDashApp extends StatelessWidget {
         ),
         fontFamily: 'Orbitron',
       ),
-      // The splash relies on video_player, whose web implementation cannot
-      // autoplay reliably and leaves the cluster hidden behind a black frame.
       home:
-          showBootAnimation &&
-              !kIsWeb &&
-              !const bool.fromEnvironment('REFERENCE_PREVIEW')
-          ? const BootVideoScreen()
+          showBootAnimation && !const bool.fromEnvironment('REFERENCE_PREVIEW')
+          ? const ZontesBootScreen(
+              dashboard: DashboardScreen(playStartupSweep: true),
+            )
           : const DashboardScreen(),
     );
   }

@@ -1,6 +1,8 @@
 import 'package:apex_dash/main.dart';
+import 'package:apex_dash/dashboard/cluster_sprite_atlas.dart';
 import 'package:apex_dash/dashboard/dashboard_painters.dart';
 import 'package:apex_dash/dashboard/dashboard_screen.dart';
+import 'package:apex_dash/dashboard/function_icons_painter.dart';
 import 'package:apex_dash/dashboard/site_speed_painter.dart';
 import 'package:apex_dash/dashboard/warning_icons_painter.dart';
 import 'package:flutter/material.dart';
@@ -213,12 +215,37 @@ void main() {
     );
     expect((clusterPaint.painter! as SupersportClusterPainter).rpm, 0);
     expect(find.byType(ClusterWarningBar), findsOneWidget);
+    expect(find.byType(ClusterFunctionBar), findsOneWidget);
+
+    final clusterRect = tester.getRect(find.byKey(const Key('tft-cluster')));
+    final warningRect = tester.getRect(find.byType(ClusterWarningBar));
+    final functionRect = tester.getRect(find.byType(ClusterFunctionBar));
+    final scaleY = clusterRect.height / 540;
+    // 故障与转向灯位于第一条橙色分隔线 (y=52) 下方，功能灯位于第二条橙色分隔线 (y=478) 上方。
+    expect(warningRect.top, greaterThan(clusterRect.top + 52 * scaleY));
+    expect(functionRect.bottom, lessThan(clusterRect.top + 478 * scaleY));
+
+    // 手把加热与坐垫加热支持点击切换
+    Semantics gripSemantics() => tester.widget<Semantics>(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == '手把加热',
+      ),
+    );
+    expect(gripSemantics().properties.toggled, isTrue);
+    await tester.tap(
+      find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == '手把加热',
+      ),
+    );
+    await tester.pump();
+    expect(gripSemantics().properties.toggled, isFalse);
 
     await tester.pumpWidget(
       const MaterialApp(home: DashboardScreen(referencePreview: true)),
     );
     await tester.pump();
     expect(find.byType(ClusterWarningBar), findsNothing);
+    expect(find.byType(ClusterFunctionBar), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -321,6 +348,75 @@ void main() {
       await tester.pump();
       expect(gearLabel(), 'T');
 
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets('loads all split PNG cluster sprites and renders with atlas', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1280, 720);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    final atlas = await tester.runAsync(
+      () => ClusterSpriteAtlas.ensureLoaded(),
+    );
+    expect(atlas, isNotNull);
+    expect(atlas!.spriteCount, 31);
+
+    await tester.pumpWidget(const ApexDashApp(showBootAnimation: false));
+    await tester.pump();
+
+    final clusterPaint = tester.widget<CustomPaint>(
+      find.byWidgetPredicate(
+        (w) => w is CustomPaint && w.painter is SupersportClusterPainter,
+      ),
+    );
+    expect((clusterPaint.painter! as SupersportClusterPainter).sprites, atlas);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets(
+    '368G boot animation shows ZONTES splash then runs self-check sweep',
+    (tester) async {
+      tester.view.physicalSize = const Size(1280, 720);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(const ApexDashApp(showBootAnimation: true));
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text('ZONTES'), findsOneWidget);
+      expect(find.text('368G'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 1450));
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.byKey(const Key('tft-cluster')), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 550));
+
+      final midCluster = tester.widget<CustomPaint>(
+        find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is SupersportClusterPainter,
+        ),
+      );
+      expect(
+        (midCluster.painter! as SupersportClusterPainter).rpm,
+        greaterThan(5.0),
+      );
+
+      await tester.pump(const Duration(milliseconds: 1300));
+
+      final settledCluster = tester.widget<CustomPaint>(
+        find.byWidgetPredicate(
+          (w) => w is CustomPaint && w.painter is SupersportClusterPainter,
+        ),
+      );
+      expect((settledCluster.painter! as SupersportClusterPainter).rpm, 0);
+      expect(find.text('T'), findsOneWidget);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

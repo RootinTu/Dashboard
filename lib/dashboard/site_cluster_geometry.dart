@@ -3,52 +3,212 @@
 import 'package:flutter/material.dart';
 import 'site_tachometer_fill.dart';
 
+/// 主转速轨道路径，供图片裁剪层动态按 RPM 斜切裁剪。
+Path get clusterTachometerTrackPath => _paths[0];
+
+/// 按图片拆分方案导出的全部独立图层 ID 列表。
+const List<String> clusterExportLayerIds = <String>[
+  'divider_top',
+  'divider_bottom',
+  'tach_track_bg',
+  'tach_fill_full',
+  'tach_scale_overlay',
+  'trip_rail_shadow',
+  'trip_panel',
+  'fuel_rail_base',
+  'fuel_cells_off',
+  'fuel_cell_0',
+  'fuel_cell_1',
+  'fuel_cell_2',
+  'fuel_cell_3',
+  'fuel_cell_4',
+  'fuel_cell_5',
+  'fuel_cell_6',
+  'fuel_cell_7',
+  'icon_fuel_pump',
+  'coolant_rail_base',
+  'coolant_cells_off',
+  'coolant_cell_0',
+  'coolant_cell_1',
+  'coolant_cell_2',
+  'coolant_cell_3',
+  'coolant_cell_4',
+  'coolant_cell_5',
+  'coolant_cell_6',
+  'coolant_cell_7',
+  'icon_coolant',
+  'gear_box_bg',
+  'icon_key_green',
+];
+
+Rect _padClusterBounds(Rect bounds, [double pad = 1]) {
+  final left = (bounds.left - pad).floorToDouble().clamp(0.0, 956.0);
+  final top = (bounds.top - pad).floorToDouble().clamp(0.0, 540.0);
+  final right = (bounds.right + pad).ceilToDouble().clamp(0.0, 956.0);
+  final bottom = (bounds.bottom + pad).ceilToDouble().clamp(0.0, 540.0);
+  return Rect.fromLTRB(left, top, right, bottom);
+}
+
+Rect _unionBounds(int startIndex, int count) {
+  var rect = _paths[startIndex].getBounds();
+  for (var i = 1; i < count; i++) {
+    rect = rect.expandToInclude(_paths[startIndex + i].getBounds());
+  }
+  return _padClusterBounds(rect);
+}
+
+/// 返回指定拆分图层在 `956x540` 逻辑画布中的整数外接矩形。
+Rect boundsForClusterSpriteSource(String layerId) {
+  if (layerId.startsWith('fuel_cell_')) {
+    final index = int.parse(layerId.substring('fuel_cell_'.length));
+    return _padClusterBounds(_paths[40 + index].getBounds());
+  }
+  if (layerId.startsWith('coolant_cell_')) {
+    final index = int.parse(layerId.substring('coolant_cell_'.length));
+    return _padClusterBounds(_paths[56 + index].getBounds());
+  }
+  return switch (layerId) {
+    'divider_top' => const Rect.fromLTWH(0, 44, 956, 16),
+    'divider_bottom' => const Rect.fromLTWH(0, 470, 956, 16),
+    'tach_track_bg' => const Rect.fromLTWH(0, 114, 956, 280),
+    'tach_fill_full' => const Rect.fromLTWH(0, 120, 956, 274),
+    'tach_scale_overlay' => const Rect.fromLTWH(0, 111, 956, 289),
+    'trip_rail_shadow' => const Rect.fromLTWH(0, 108, 616, 218),
+    'trip_panel' => const Rect.fromLTWH(0, 286, 241, 29),
+    'fuel_rail_base' => const Rect.fromLTWH(199, 115, 410, 200),
+    'fuel_cells_off' => _unionBounds(40, 8),
+    'icon_fuel_pump' => const Rect.fromLTWH(267, 272, 33, 34),
+    'coolant_rail_base' => const Rect.fromLTWH(638, 189, 318, 55),
+    'coolant_cells_off' => _unionBounds(56, 8),
+    'icon_coolant' => const Rect.fromLTWH(696, 199, 25, 36),
+    'gear_box_bg' => const Rect.fromLTWH(838, 321, 93, 96),
+    'icon_key_green' => const Rect.fromLTWH(31, 495, 57, 30),
+    _ => throw ArgumentError.value(layerId, 'layerId', 'Unknown sprite layer'),
+  };
+}
+
+/// 单独绘制指定拆分图层，供精灵切图导出脚本生成透明 PNG。
+void paintClusterSpriteSource(Canvas canvas, String layerId) {
+  if (layerId.startsWith('fuel_cell_')) {
+    final index = int.parse(layerId.substring('fuel_cell_'.length));
+    canvas.drawPath(
+      _paths[40 + index],
+      Paint()..color = const Color(0xFFF6F6F6),
+    );
+    return;
+  }
+  if (layerId.startsWith('coolant_cell_')) {
+    final index = int.parse(layerId.substring('coolant_cell_'.length));
+    canvas.drawPath(
+      _paths[56 + index],
+      Paint()..color = const Color(0xFFF6F6F6),
+    );
+    return;
+  }
+  switch (layerId) {
+    case 'divider_top':
+      _paintAmberRuleAt(canvas, 52.0);
+    case 'divider_bottom':
+      _paintAmberRuleAt(canvas, 478.0);
+    case 'tach_track_bg':
+      _paintTachTrackBg(canvas);
+    case 'tach_fill_full':
+      paintTachometerFill(canvas, _paths[0], 10.0);
+    case 'tach_scale_overlay':
+      _paintTachScaleOverlay(canvas);
+    case 'trip_rail_shadow':
+      _paintTripRailShadow(canvas);
+    case 'trip_panel':
+      _paintTripPanel(canvas);
+    case 'fuel_rail_base':
+      _paintFuelRailBase(canvas);
+    case 'fuel_cells_off':
+      for (var i = 0; i < 8; i++) {
+        canvas.drawPath(
+          _paths[40 + i],
+          Paint()..color = const Color(0xFF070809),
+        );
+      }
+    case 'icon_fuel_pump':
+      _paintFuelPumpIcon(canvas);
+    case 'coolant_rail_base':
+      _paintCoolantRailBase(canvas);
+    case 'coolant_cells_off':
+      for (var i = 0; i < 8; i++) {
+        canvas.drawPath(
+          _paths[56 + i],
+          Paint()..color = const Color(0xFF08090A),
+        );
+      }
+    case 'icon_coolant':
+      _paintCoolantIcon(canvas);
+    case 'gear_box_bg':
+      _paintGearBoxBg(canvas);
+    case 'icon_key_green':
+      _paintKeyIcon(canvas);
+    default:
+      throw ArgumentError.value(layerId, 'layerId', 'Unknown sprite layer');
+  }
+}
+
 void paintSiteClusterGeometry(Canvas canvas, double fuel, double rpm) {
   final litFuelCells = ((fuel.isFinite ? fuel : 0).clamp(0.0, 1.0) * 8).round();
   _paintAmberRules(canvas);
-  canvas.drawPath(_paths[0], Paint()..color = const Color(0xFF11171B));
+  _paintTachTrackBg(canvas);
   paintTachometerFill(canvas, _paths[0], rpm);
+  _paintTachScaleOverlay(canvas);
+  _paintTripRailShadow(canvas);
+  _paintTripPanel(canvas);
+  _paintFuelRailBase(canvas);
+  for (var i = 0; i < 8; i++) {
+    canvas.drawPath(
+      _paths[40 + i],
+      Paint()
+        ..color = litFuelCells > i
+            ? const Color(0xFFF6F6F6)
+            : const Color(0xFF070809),
+    );
+  }
+  _paintFuelPumpIcon(canvas);
+  _paintCoolantRailBase(canvas);
+  for (var i = 0; i < 8; i++) {
+    canvas.drawPath(
+      _paths[56 + i],
+      Paint()
+        ..color = i >= 4 ? const Color(0xFFF6F6F6) : const Color(0xFF08090A),
+    );
+  }
+  _paintCoolantIcon(canvas);
+  _paintGearBoxBg(canvas);
+  _paintKeyIcon(canvas);
+}
+
+void _paintTachTrackBg(Canvas canvas) {
+  canvas.drawPath(_paths[0], Paint()..color = const Color(0xFF11171B));
+}
+
+void _paintTachScaleOverlay(Canvas canvas) {
   canvas.drawPath(
     _paths[1],
     Paint()
-      ..color = const Color(0xFF050709)
+      ..color = const Color(0xFF07090B)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.7,
+      ..strokeWidth = 1.2,
   );
   canvas.drawPath(
     _paths[2],
     Paint()
       ..color = const Color(0xFF050506)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.6,
+      ..strokeWidth = 3.8,
   );
-  canvas.drawPath(
-    _paths[3],
-    Paint()
-      ..color = const Color(0xFF858386)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.7,
-  );
-  canvas.drawPath(_paths[4], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[5], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[6], Paint()..color = const Color(0xFFE80D17));
-  canvas.drawPath(_paths[7], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[8], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[9], Paint()..color = const Color(0xFFE80D17));
-  canvas.drawPath(_paths[10], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[11], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[12], Paint()..color = const Color(0xFFE80D17));
-  canvas.drawPath(_paths[13], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[14], Paint()..color = const Color(0xFFE80D17));
-  canvas.drawPath(_paths[15], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[16], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[17], Paint()..color = const Color(0xFFE80D17));
-  canvas.drawPath(_paths[18], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[19], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[20], Paint()..color = const Color(0xFFE80D17));
-  canvas.drawPath(_paths[21], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[22], Paint()..color = const Color(0xFF39383A));
-  canvas.drawPath(_paths[23], Paint()..color = const Color(0xFFE80D17));
+  canvas.drawPath(_paths[3], Paint()..color = const Color(0xFF96959A));
+  for (final i in const [4, 5, 7, 8, 10, 11, 13, 15, 16, 18, 19, 21, 22]) {
+    canvas.drawPath(_paths[i], Paint()..color = const Color(0xFF525156));
+  }
+  for (final i in const [6, 9, 12, 14, 17, 20, 23]) {
+    canvas.drawPath(_paths[i], Paint()..color = const Color(0xFFEE121C));
+  }
   canvas.drawPath(_paths[24], Paint()..color = const Color(0xFF000000));
   canvas.drawPath(
     _paths[24],
@@ -57,13 +217,12 @@ void paintSiteClusterGeometry(Canvas canvas, double fuel, double rpm) {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.0,
   );
-  canvas.drawPath(_paths[25], Paint()..color = const Color(0xFFA70910));
-  canvas.drawPath(_paths[26], Paint()..color = const Color(0xFFA70910));
-  canvas.drawPath(_paths[27], Paint()..color = const Color(0xFFFF1016));
-  canvas.drawPath(_paths[28], Paint()..color = const Color(0xFFA70910));
-  canvas.drawPath(_paths[29], Paint()..color = const Color(0xFFA70910));
-  canvas.drawPath(_paths[30], Paint()..color = const Color(0xFFFF1016));
-  canvas.drawPath(_paths[31], Paint()..color = const Color(0xFFA70910));
+  for (final i in const [25, 26, 28, 29, 31]) {
+    canvas.drawPath(_paths[i], Paint()..color = const Color(0xFFA70910));
+  }
+  for (final i in const [27, 30]) {
+    canvas.drawPath(_paths[i], Paint()..color = const Color(0xFFFF1016));
+  }
   canvas.drawPath(_paths[33], Paint()..color = const Color(0xFFFA1018));
   canvas.drawPath(
     _paths[34],
@@ -72,6 +231,9 @@ void paintSiteClusterGeometry(Canvas canvas, double fuel, double rpm) {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3.2,
   );
+}
+
+void _paintTripRailShadow(Canvas canvas) {
   canvas.drawPath(
     _paths[35],
     Paint()
@@ -88,65 +250,18 @@ void paintSiteClusterGeometry(Canvas canvas, double fuel, double rpm) {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5,
   );
+}
+
+void _paintTripPanel(Canvas canvas) {
   canvas.drawPath(_paths[37], Paint()..color = const Color(0xFFFF9200));
+}
+
+void _paintFuelRailBase(Canvas canvas) {
   canvas.drawPath(_paths[38], Paint()..color = const Color(0xFF363638));
   canvas.drawPath(_paths[39], Paint()..color = const Color(0xFF363638));
-  canvas.drawPath(
-    _paths[40],
-    Paint()
-      ..color = litFuelCells > 0
-          ? const Color(0xFFF6F6F6)
-          : const Color(0xFF070809),
-  );
-  canvas.drawPath(
-    _paths[41],
-    Paint()
-      ..color = litFuelCells > 1
-          ? const Color(0xFFF6F6F6)
-          : const Color(0xFF070809),
-  );
-  canvas.drawPath(
-    _paths[42],
-    Paint()
-      ..color = litFuelCells > 2
-          ? const Color(0xFFF6F6F6)
-          : const Color(0xFF070809),
-  );
-  canvas.drawPath(
-    _paths[43],
-    Paint()
-      ..color = litFuelCells > 3
-          ? const Color(0xFFF6F6F6)
-          : const Color(0xFF070809),
-  );
-  canvas.drawPath(
-    _paths[44],
-    Paint()
-      ..color = litFuelCells > 4
-          ? const Color(0xFFF6F6F6)
-          : const Color(0xFF070809),
-  );
-  canvas.drawPath(
-    _paths[45],
-    Paint()
-      ..color = litFuelCells > 5
-          ? const Color(0xFFF6F6F6)
-          : const Color(0xFF070809),
-  );
-  canvas.drawPath(
-    _paths[46],
-    Paint()
-      ..color = litFuelCells > 6
-          ? const Color(0xFFF6F6F6)
-          : const Color(0xFF070809),
-  );
-  canvas.drawPath(
-    _paths[47],
-    Paint()
-      ..color = litFuelCells > 7
-          ? const Color(0xFFF6F6F6)
-          : const Color(0xFF070809),
-  );
+}
+
+void _paintFuelPumpIcon(Canvas canvas) {
   canvas.save();
   canvas.translate(269, 274);
   canvas.drawPath(_paths[48], Paint()..color = const Color(0xFFF3F3F3));
@@ -169,6 +284,9 @@ void paintSiteClusterGeometry(Canvas canvas, double fuel, double rpm) {
       ..strokeJoin = StrokeJoin.round,
   );
   canvas.restore();
+}
+
+void _paintCoolantRailBase(Canvas canvas) {
   canvas.drawPath(
     _paths[52],
     Paint()
@@ -183,18 +301,13 @@ void paintSiteClusterGeometry(Canvas canvas, double fuel, double rpm) {
     Paint()
       ..color = const Color(0xFF050709)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.6,
+      ..strokeWidth = 2.0,
   );
   canvas.drawPath(_paths[54], Paint()..color = const Color(0xFF393739));
   canvas.drawPath(_paths[55], Paint()..color = const Color(0xFF373638));
-  canvas.drawPath(_paths[56], Paint()..color = const Color(0xFF08090A));
-  canvas.drawPath(_paths[57], Paint()..color = const Color(0xFF08090A));
-  canvas.drawPath(_paths[58], Paint()..color = const Color(0xFF08090A));
-  canvas.drawPath(_paths[59], Paint()..color = const Color(0xFF08090A));
-  canvas.drawPath(_paths[60], Paint()..color = const Color(0xFFF6F6F6));
-  canvas.drawPath(_paths[61], Paint()..color = const Color(0xFFF6F6F6));
-  canvas.drawPath(_paths[62], Paint()..color = const Color(0xFFF6F6F6));
-  canvas.drawPath(_paths[63], Paint()..color = const Color(0xFFF6F6F6));
+}
+
+void _paintCoolantIcon(Canvas canvas) {
   canvas.save();
   canvas.translate(699, 202);
   canvas.drawPath(
@@ -207,6 +320,9 @@ void paintSiteClusterGeometry(Canvas canvas, double fuel, double rpm) {
   );
   canvas.drawPath(_paths[65], Paint()..color = const Color(0xFFEEEEEE));
   canvas.restore();
+}
+
+void _paintGearBoxBg(Canvas canvas) {
   canvas.drawRRect(
     RRect.fromRectAndRadius(
       const Rect.fromLTWH(841, 324, 87, 90),
@@ -224,6 +340,9 @@ void paintSiteClusterGeometry(Canvas canvas, double fuel, double rpm) {
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5,
   );
+}
+
+void _paintKeyIcon(Canvas canvas) {
   canvas.save();
   canvas.translate(36, 510);
   canvas.drawCircle(
@@ -246,33 +365,36 @@ void paintSiteClusterGeometry(Canvas canvas, double fuel, double rpm) {
 }
 
 void _paintAmberRules(Canvas canvas) {
-  for (final y in [52.0, 478.0]) {
-    final shader = const LinearGradient(
-      colors: [
-        Color(0x00A15D00),
-        Color(0x80D47800),
-        Color(0xFFFA9200),
-        Color(0x80D47800),
-        Color(0x00A15D00),
-      ],
-      stops: [.04, .25, .5, .75, .96],
-    ).createShader(Rect.fromLTWH(0, y - 2, 956, 4));
-    canvas.drawLine(
-      Offset(0, y),
-      Offset(956, y),
-      Paint()
-        ..shader = shader
-        ..strokeWidth = 3
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
-    );
-    canvas.drawLine(
-      Offset(0, y),
-      Offset(956, y),
-      Paint()
-        ..shader = shader
-        ..strokeWidth = 1.5,
-    );
-  }
+  _paintAmberRuleAt(canvas, 52.0);
+  _paintAmberRuleAt(canvas, 478.0);
+}
+
+void _paintAmberRuleAt(Canvas canvas, double y) {
+  final shader = const LinearGradient(
+    colors: [
+      Color(0x00A15D00),
+      Color(0x80D47800),
+      Color(0xFFFA9200),
+      Color(0x80D47800),
+      Color(0x00A15D00),
+    ],
+    stops: [.04, .25, .5, .75, .96],
+  ).createShader(Rect.fromLTWH(0, y - 2, 956, 4));
+  canvas.drawLine(
+    Offset(0, y),
+    Offset(956, y),
+    Paint()
+      ..shader = shader
+      ..strokeWidth = 3
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2.5),
+  );
+  canvas.drawLine(
+    Offset(0, y),
+    Offset(956, y),
+    Paint()
+      ..shader = shader
+      ..strokeWidth = 1.5,
+  );
 }
 
 final _paths = <Path>[
@@ -288,148 +410,152 @@ final _paths = <Path>[
     ..lineTo(0, 393)
     ..close(),
   Path()
-    ..moveTo(0, 391.65)
-    ..lineTo(392, 391.65)
-    ..lineTo(704, 198.65)
-    ..moveTo(590, 120.8)
-    ..lineTo(946, 120.8),
+    ..moveTo(0, 391.35)
+    ..lineTo(392, 391.35)
+    ..lineTo(641.5, 236.9)
+    ..moveTo(606, 120.4)
+    ..lineTo(946, 120.4),
   Path()
-    ..moveTo(0, 394.2)
-    ..lineTo(392, 394.2)
-    ..lineTo(647, 237.1),
+    ..moveTo(0, 393.85)
+    ..lineTo(392, 393.85)
+    ..lineTo(644.5, 237.6),
   Path()
-    ..moveTo(0, 396.45)
-    ..lineTo(392, 396.45)
-    ..lineTo(646.5, 238.66),
+    ..moveTo(0, 395.2)
+    ..lineTo(391.5, 395.2)
+    ..lineTo(643.5, 239.0)
+    ..lineTo(647.5, 239.0)
+    ..lineTo(392.4, 397.4)
+    ..lineTo(0, 397.4)
+    ..close(),
   Path()
-    ..moveTo(0, 392.4)
-    ..lineTo(29.7, 392.4)
-    ..lineTo(30.5, 394)
-    ..lineTo(0, 394)
+    ..moveTo(0, 391.95)
+    ..lineTo(29.7, 391.95)
+    ..lineTo(30.7, 393.95)
+    ..lineTo(0, 393.95)
     ..close()
-    ..moveTo(31.7, 392.4)
-    ..lineTo(62.7, 392.4)
-    ..lineTo(63.5, 394)
-    ..lineTo(32.5, 394)
+    ..moveTo(32.3, 391.95)
+    ..lineTo(63.2, 391.95)
+    ..lineTo(64.2, 393.95)
+    ..lineTo(33.3, 393.95)
     ..close(),
   Path()
-    ..moveTo(72.7, 392.4)
-    ..lineTo(117.7, 392.4)
-    ..lineTo(118.5, 394)
-    ..lineTo(73.5, 394)
+    ..moveTo(72.2, 391.95)
+    ..lineTo(117.7, 391.95)
+    ..lineTo(118.7, 393.95)
+    ..lineTo(73.2, 393.95)
     ..close(),
   Path()
-    ..moveTo(65.7, 392.4)
-    ..lineTo(70.7, 392.4)
-    ..lineTo(71.5, 394)
-    ..lineTo(66.5, 394)
+    ..moveTo(65.6, 391.95)
+    ..lineTo(70.6, 391.95)
+    ..lineTo(71.6, 393.95)
+    ..lineTo(66.6, 393.95)
     ..close(),
   Path()
-    ..moveTo(119.7, 392.4)
-    ..lineTo(168.7, 392.4)
-    ..lineTo(169.5, 394)
-    ..lineTo(120.5, 394)
+    ..moveTo(120.3, 391.95)
+    ..lineTo(169.2, 391.95)
+    ..lineTo(170.2, 393.95)
+    ..lineTo(121.3, 393.95)
     ..close(),
   Path()
-    ..moveTo(178.7, 392.4)
-    ..lineTo(223.7, 392.4)
-    ..lineTo(224.5, 394)
-    ..lineTo(179.5, 394)
+    ..moveTo(178.2, 391.95)
+    ..lineTo(223.7, 391.95)
+    ..lineTo(224.7, 393.95)
+    ..lineTo(179.2, 393.95)
     ..close(),
   Path()
-    ..moveTo(171.7, 392.4)
-    ..lineTo(176.7, 392.4)
-    ..lineTo(177.5, 394)
-    ..lineTo(172.5, 394)
+    ..moveTo(171.6, 391.95)
+    ..lineTo(176.6, 391.95)
+    ..lineTo(177.6, 393.95)
+    ..lineTo(172.6, 393.95)
     ..close(),
   Path()
-    ..moveTo(225.7, 392.4)
-    ..lineTo(274.7, 392.4)
-    ..lineTo(275.5, 394)
-    ..lineTo(226.5, 394)
+    ..moveTo(226.3, 391.95)
+    ..lineTo(275.2, 391.95)
+    ..lineTo(276.2, 393.95)
+    ..lineTo(227.3, 393.95)
     ..close(),
   Path()
-    ..moveTo(284.7, 392.4)
-    ..lineTo(329.7, 392.4)
-    ..lineTo(330.5, 394)
-    ..lineTo(285.5, 394)
+    ..moveTo(284.2, 391.95)
+    ..lineTo(329.7, 391.95)
+    ..lineTo(330.7, 393.95)
+    ..lineTo(285.2, 393.95)
     ..close(),
   Path()
-    ..moveTo(277.7, 392.4)
-    ..lineTo(282.7, 392.4)
-    ..lineTo(283.5, 394)
-    ..lineTo(278.5, 394)
+    ..moveTo(277.6, 391.95)
+    ..lineTo(282.6, 391.95)
+    ..lineTo(283.6, 393.95)
+    ..lineTo(278.6, 393.95)
     ..close(),
   Path()
-    ..moveTo(331.7, 392.4)
-    ..lineTo(380.7, 392.4)
-    ..lineTo(381.5, 394)
-    ..lineTo(332.5, 394)
+    ..moveTo(332.3, 391.95)
+    ..lineTo(382.2, 391.95)
+    ..lineTo(383.2, 393.95)
+    ..lineTo(333.3, 393.95)
     ..close(),
   Path()
-    ..moveTo(383.7, 392.4)
-    ..lineTo(388.7, 392.4)
-    ..lineTo(389.5, 394)
-    ..lineTo(384.5, 394)
+    ..moveTo(384.8, 391.95)
+    ..lineTo(389.8, 391.95)
+    ..lineTo(390.8, 393.95)
+    ..lineTo(385.8, 393.95)
     ..close(),
   Path()
-    ..moveTo(392.8, 391.5)
-    ..lineTo(428.8, 369.18)
-    ..lineTo(429.8, 370.56)
-    ..lineTo(393.8, 392.88)
+    ..moveTo(392.0, 391.75)
+    ..lineTo(428.8, 368.93)
+    ..lineTo(429.9, 370.45)
+    ..lineTo(393.1, 393.27)
     ..close()
-    ..moveTo(430.8, 367.94)
-    ..lineTo(464.8, 346.86)
-    ..lineTo(465.8, 348.24)
-    ..lineTo(431.8, 369.32)
+    ..moveTo(430.8, 367.69)
+    ..lineTo(465.4, 346.24)
+    ..lineTo(466.5, 347.76)
+    ..lineTo(431.9, 369.21)
     ..close(),
   Path()
-    ..moveTo(474.8, 340.66)
-    ..lineTo(508.8, 319.58)
-    ..lineTo(509.8, 320.96)
-    ..lineTo(475.8, 342.04)
+    ..moveTo(474.4, 340.66)
+    ..lineTo(508.8, 319.33)
+    ..lineTo(509.9, 320.85)
+    ..lineTo(475.5, 342.18)
     ..close(),
   Path()
-    ..moveTo(467.8, 345)
-    ..lineTo(472.8, 341.9)
-    ..lineTo(473.8, 343.28)
-    ..lineTo(468.8, 346.38)
+    ..moveTo(467.4, 345.0)
+    ..lineTo(472.4, 341.9)
+    ..lineTo(473.5, 343.42)
+    ..lineTo(468.5, 346.52)
     ..close(),
   Path()
-    ..moveTo(510.8, 318.34)
-    ..lineTo(544.8, 297.26)
-    ..lineTo(545.8, 298.64)
-    ..lineTo(511.8, 319.72)
+    ..moveTo(510.8, 318.09)
+    ..lineTo(545.4, 296.64)
+    ..lineTo(546.5, 298.16)
+    ..lineTo(511.9, 319.61)
     ..close(),
   Path()
-    ..moveTo(554.8, 291.06)
-    ..lineTo(588.8, 269.98)
-    ..lineTo(589.8, 271.36)
-    ..lineTo(555.8, 292.44)
+    ..moveTo(554.4, 291.06)
+    ..lineTo(588.8, 269.73)
+    ..lineTo(589.9, 271.25)
+    ..lineTo(555.5, 292.58)
     ..close(),
   Path()
-    ..moveTo(547.8, 295.4)
-    ..lineTo(552.8, 292.3)
-    ..lineTo(553.8, 293.68)
-    ..lineTo(548.8, 296.78)
+    ..moveTo(547.4, 295.4)
+    ..lineTo(552.4, 292.3)
+    ..lineTo(553.5, 293.82)
+    ..lineTo(548.5, 296.92)
     ..close(),
   Path()
-    ..moveTo(590.8, 268.74)
-    ..lineTo(624.8, 247.66)
-    ..lineTo(625.8, 249.04)
-    ..lineTo(591.8, 270.12)
+    ..moveTo(590.8, 268.49)
+    ..lineTo(625.4, 247.04)
+    ..lineTo(626.5, 248.56)
+    ..lineTo(591.9, 270.01)
     ..close(),
   Path()
-    ..moveTo(634.8, 241.46)
-    ..lineTo(644.8, 235.26)
-    ..lineTo(645.8, 236.64)
-    ..lineTo(635.8, 242.84)
+    ..moveTo(634.4, 241.46)
+    ..lineTo(641.2, 237.25)
+    ..lineTo(642.4, 238.70)
+    ..lineTo(635.5, 242.98)
     ..close(),
   Path()
-    ..moveTo(627.8, 245.8)
-    ..lineTo(632.8, 242.7)
-    ..lineTo(633.8, 244.08)
-    ..lineTo(628.8, 247.18)
+    ..moveTo(627.4, 245.8)
+    ..lineTo(632.4, 242.7)
+    ..lineTo(633.5, 244.22)
+    ..lineTo(628.5, 247.32)
     ..close(),
   Path()
     ..moveTo(583, 113.5)
@@ -590,21 +716,20 @@ final _paths = <Path>[
     ..lineTo(22, 15)
     ..cubicTo(22, 13, 20, 13, 20, 13),
   Path()
-    ..moveTo(648, 234)
+    ..moveTo(643, 237.2)
     ..lineTo(705, 197.5)
     ..lineTo(956, 197.5),
   Path()
-    ..moveTo(648, 234)
+    ..moveTo(643, 237.2)
     ..lineTo(705, 197.5)
     ..lineTo(956, 197.5),
   Path()
-    ..moveTo(650, 233)
+    ..moveTo(643.7, 237)
     ..lineTo(705, 198)
     ..lineTo(956, 198)
     ..lineTo(956, 212)
     ..lineTo(751, 212)
     ..lineTo(725, 237)
-    ..lineTo(656, 237)
     ..close(),
   Path()
     ..moveTo(764, 198)

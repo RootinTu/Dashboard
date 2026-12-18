@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:apex_dash/dashboard/cluster_sprite_atlas.dart';
 import 'package:apex_dash/dashboard/dashboard_painters.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -41,6 +42,11 @@ int countPixels(List<int> bytes, bool Function(int, int, int) matches) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() async {
+    await ClusterSpriteAtlas.ensureLoaded();
+    expect(ClusterSpriteAtlas.current, isNotNull);
+  });
 
   test('fuel rail lights four white cells from the reserve cell', () async {
     final empty = await raster(6, fuel: 0);

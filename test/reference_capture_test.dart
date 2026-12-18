@@ -2,6 +2,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:apex_dash/dashboard/cluster_sprite_atlas.dart';
 import 'package:apex_dash/dashboard/dashboard_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -32,7 +33,9 @@ void main() {
             }
             await loader.load();
           }
+          await ClusterSpriteAtlas.ensureLoaded();
         });
+        expect(ClusterSpriteAtlas.current, isNotNull);
         const captureKey = Key('reference-capture');
         await tester.pumpWidget(
           const MaterialApp(

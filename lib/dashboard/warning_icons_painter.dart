@@ -6,9 +6,14 @@ import 'telemetry_controller.dart';
 
 /// 368G-style top warning and turn-signal telltale strip (live mode only).
 class ClusterWarningBar extends StatefulWidget {
-  const ClusterWarningBar({super.key, required this.controller});
+  const ClusterWarningBar({
+    super.key,
+    required this.controller,
+    this.selfCheckAllOn = false,
+  });
 
   final TelemetryController controller;
+  final bool selfCheckAllOn;
 
   @override
   State<ClusterWarningBar> createState() => _ClusterWarningBarState();
@@ -68,30 +73,32 @@ class _ClusterWarningBarState extends State<ClusterWarningBar> {
     final speed = c.speed.value;
     final rpm = c.rpm.value;
 
-    final absActive = c.abs == 0 || speed < 10;
-    final tcsWarning = c.tcs == 0;
-    final engineSelfCheck = speed == 0 && rpm <= 0.05;
-    final coolantHigh = c.coolantTempC >= 100;
+    final selfCheck = widget.selfCheckAllOn;
+    final absActive = selfCheck || c.abs == 0 || speed < 10;
+    final tcsWarning = selfCheck || c.tcs == 0;
+    final engineSelfCheck = selfCheck || (speed == 0 && rpm <= 0.05);
+    final coolantHigh = selfCheck || c.coolantTempC >= 100;
     final tpmsWarning =
+        selfCheck ||
         c.frontTireBar < 1.8 ||
         c.rearTireBar < 1.8 ||
         c.frontTireBar > 3.0 ||
         c.rearTireBar > 3.0;
-    final lowFuel = c.fuel <= 0.2;
-    final sideStandDown = speed == 0 && rpm <= 0.05;
+    final lowFuel = selfCheck || c.fuel <= 0.2;
+    final sideStandDown = selfCheck || (speed == 0 && rpm <= 0.05);
 
     return Positioned(
-      left: 175,
-      top: 10,
-      width: 445,
+      left: 48,
+      top: 66,
+      width: 510,
       height: 34,
       child: Stack(
         children: [
           Positioned.fill(
             child: CustomPaint(
               painter: _WarningStripPainter(
-                leftTurn: _leftTurn && _blinkOn,
-                highBeam: _highBeam,
+                leftTurn: selfCheck || (_leftTurn && _blinkOn),
+                highBeam: selfCheck || _highBeam,
                 absWarning: absActive,
                 tcsWarning: tcsWarning,
                 engineWarning: engineSelfCheck,
@@ -99,7 +106,7 @@ class _ClusterWarningBarState extends State<ClusterWarningBar> {
                 tpmsWarning: tpmsWarning,
                 lowFuelWarning: lowFuel,
                 sideStandWarning: sideStandDown,
-                rightTurn: _rightTurn && _blinkOn,
+                rightTurn: selfCheck || (_rightTurn && _blinkOn),
               ),
             ),
           ),
